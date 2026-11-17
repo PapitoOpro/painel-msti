@@ -1,0 +1,9 @@
+{
+  "name": "Painel MSTI",
+  "short_name": "Painel MSTI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#260059",
+  "theme_color": "#260059",
+  "icons": [{ "src": "/logo.png", "sizes": "1000x1000", "type": "image/png" }]
+}

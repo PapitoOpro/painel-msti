@@ -4,6 +4,6 @@
   "type": "module",
   "workspaces": ["server", "web"],
   "scripts": {
-    "test": "npm test -w server"
+    "test": "npm test -w server && npm test -w web"
   }
 }
