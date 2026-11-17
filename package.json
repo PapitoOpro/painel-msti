@@ -1,0 +1,9 @@
+{
+  "name": "painel-msti",
+  "private": true,
+  "type": "module",
+  "workspaces": ["server", "web"],
+  "scripts": {
+    "test": "npm test -w server"
+  }
+}

@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config.js';
+
+const full: NodeJS.ProcessEnv = {
+  PORT: '8080',
+  WOOTDESK_URL: 'https://app.wootdesk.com.br',
+  WOOTDESK_ACCOUNT_ID: '3',
+  WOOTDESK_TOKEN: 't1',
+  BOMCONTROLE_URL: 'https://new.bomcontrole.com.br',
+  BOMCONTROLE_API_KEY: 'k1',
+  THREECX_URL: 'https://msti.my3cx.com.br:5001',
+  THREECX_CLIENT_ID: 'painel',
+  THREECX_CLIENT_SECRET: 's1',
+  ALLOWED_EMAILS: 'a@mstiautomacao.com.br, B@mstiautomacao.com.br',
+  SESSION_SECRET: 'x'.repeat(32),
+  SMTP_HOST: 'smtp.example.com',
+  SMTP_PORT: '587',
+  SMTP_USER: 'u',
+  SMTP_PASS: 'p',
+  SMTP_FROM: 'painel@mstiautomacao.com.br',
+};
+
+describe('loadConfig', () => {
+  it('returns parsed config with defaults and normalized emails', () => {
+    const cfg = loadConfig(full);
+    expect(cfg.port).toBe(8080);
+    expect(cfg.pollIntervalMs).toBe(30000);
+    expect(cfg.allowedEmails).toEqual(['a@mstiautomacao.com.br', 'b@mstiautomacao.com.br']);
+  });
+
+  it('throws naming the missing variable', () => {
+    const { WOOTDESK_TOKEN: _omit, ...rest } = full;
+    expect(() => loadConfig(rest)).toThrow(/WOOTDESK_TOKEN/);
+  });
+
+  it('rejects allowed emails outside the company domain', () => {
+    expect(() => loadConfig({ ...full, ALLOWED_EMAILS: 'x@gmail.com' })).toThrow(/ALLOWED_EMAILS/);
+  });
+});
