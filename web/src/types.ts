@@ -1,7 +1,7 @@
 export type SourceId = 'wootdesk' | 'bomcontrole' | 'threecx';
 
 export interface SourceState<T> {
-  status: 'ok' | 'down';
+  status: 'ok' | 'down' | 'disabled';
   data: T | null;
   updatedAt: string | null;
   error?: string;

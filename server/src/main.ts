@@ -9,9 +9,10 @@ import { Store } from './store.js';
 import type { Collector } from './types.js';
 
 const config = loadConfig(process.env);
-const store = new Store();
+// Bom Controle has no ticket API (confirmed by their support, 2026-11-17): card shows "em breve".
+const store = new Store({ disabled: ['bomcontrole'] });
 
-// Bom Controle and 3CX collectors are added as they are implemented.
+// The 3CX collector is added once its credentials are available.
 const collectors: Collector<unknown>[] = [createWootdeskCollector(config)];
 
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);

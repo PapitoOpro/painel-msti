@@ -26,6 +26,7 @@ button:hover { border-color: var(--accent); }
 .badge { background: var(--warn); color: #1a1000; border-radius: 6px; padding: 4px 10px; font-weight: 600; font-size: 0.85rem; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.card--soon { opacity: 0.6; }
 .card--down { border-color: var(--warn); }
 .card__head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
 .card__head h2 { margin: 0; font-size: 1.1rem; color: var(--accent); }

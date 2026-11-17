@@ -8,8 +8,6 @@ const envSchema = z.object({
   WOOTDESK_URL: z.string().url(),
   WOOTDESK_ACCOUNT_ID: z.string().min(1),
   WOOTDESK_TOKEN: z.string().min(1),
-  BOMCONTROLE_URL: z.string().url(),
-  BOMCONTROLE_API_KEY: z.string().min(1),
   THREECX_URL: z.string().url(),
   THREECX_CLIENT_ID: z.string().min(1),
   THREECX_CLIENT_SECRET: z.string().min(1),
@@ -37,7 +35,6 @@ export interface Config {
   port: number;
   pollIntervalMs: number;
   wootdesk: { url: string; accountId: string; token: string };
-  bomcontrole: { url: string; apiKey: string };
   threecx: { url: string; clientId: string; clientSecret: string };
   allowedEmails: string[];
   sessionSecret: string;
@@ -55,7 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: e.PORT,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     wootdesk: { url: e.WOOTDESK_URL, accountId: e.WOOTDESK_ACCOUNT_ID, token: e.WOOTDESK_TOKEN },
-    bomcontrole: { url: e.BOMCONTROLE_URL, apiKey: e.BOMCONTROLE_API_KEY },
     threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET },
     allowedEmails: e.ALLOWED_EMAILS,
     sessionSecret: e.SESSION_SECRET,

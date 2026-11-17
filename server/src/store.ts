@@ -10,6 +10,12 @@ export class Store {
   };
   private listeners = new Set<(s: Snapshot) => void>();
 
+  constructor(opts: { disabled?: SourceId[] } = {}) {
+    for (const id of opts.disabled ?? []) {
+      this.snapshot = { ...this.snapshot, [id]: { status: 'disabled', data: null, updatedAt: null } };
+    }
+  }
+
   get(): Snapshot {
     return this.snapshot;
   }

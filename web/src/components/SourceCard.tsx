@@ -12,6 +12,18 @@ const fmt = (iso: string | null): string =>
 
 export function SourceCard<T>({ title, state, children }: Props<T>) {
   const down = state.status === 'down';
+  if (state.status === 'disabled') {
+    return (
+      <section className="card card--soon">
+        <header className="card__head">
+          <h2>{title}</h2>
+        </header>
+        <div className="card__down">
+          <strong>Em breve</strong>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={`card${down ? ' card--down' : ''}`}>
       <header className="card__head">

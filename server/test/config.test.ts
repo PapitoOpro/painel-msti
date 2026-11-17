@@ -6,8 +6,6 @@ const full: NodeJS.ProcessEnv = {
   WOOTDESK_URL: 'https://app.wootdesk.com.br',
   WOOTDESK_ACCOUNT_ID: '3',
   WOOTDESK_TOKEN: 't1',
-  BOMCONTROLE_URL: 'https://new.bomcontrole.com.br',
-  BOMCONTROLE_API_KEY: 'k1',
   THREECX_URL: 'https://msti.my3cx.com.br:5001',
   THREECX_CLIENT_ID: 'painel',
   THREECX_CLIENT_SECRET: 's1',
