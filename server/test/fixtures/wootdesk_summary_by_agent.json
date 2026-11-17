@@ -1,0 +1,58 @@
+[
+  {
+    "id": 115,
+    "conversations_count": null,
+    "avg_resolution_time": null,
+    "avg_first_response_time": null,
+    "avg_reply_time": null
+  },
+  {
+    "id": 63,
+    "conversations_count": null,
+    "avg_resolution_time": 800265,
+    "avg_first_response_time": null,
+    "avg_reply_time": 168469.75
+  },
+  {
+    "id": 59,
+    "conversations_count": 25,
+    "avg_resolution_time": 160616.15384615384,
+    "avg_first_response_time": 2744.5652173913045,
+    "avg_reply_time": 654.2033898305085
+  },
+  {
+    "id": 58,
+    "conversations_count": 40,
+    "avg_resolution_time": 147970.07692307694,
+    "avg_first_response_time": 1490.675,
+    "avg_reply_time": 12692.2625
+  },
+  {
+    "id": 140,
+    "conversations_count": 11,
+    "avg_resolution_time": 844123,
+    "avg_first_response_time": 7020.125,
+    "avg_reply_time": 13562.179856115108
+  },
+  {
+    "id": 60,
+    "conversations_count": 48,
+    "avg_resolution_time": 108705.47916666667,
+    "avg_first_response_time": 30203.239130434784,
+    "avg_reply_time": 3720.1136363636365
+  },
+  {
+    "id": 57,
+    "conversations_count": null,
+    "avg_resolution_time": null,
+    "avg_first_response_time": null,
+    "avg_reply_time": null
+  },
+  {
+    "id": 51,
+    "conversations_count": null,
+    "avg_resolution_time": null,
+    "avg_first_response_time": null,
+    "avg_reply_time": null
+  }
+]

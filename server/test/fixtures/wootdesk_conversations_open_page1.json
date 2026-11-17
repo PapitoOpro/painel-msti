@@ -1,0 +1,499 @@
+{
+  "data": {
+    "meta": {
+      "mine_count": 4,
+      "assigned_count": 34,
+      "unassigned_count": 9,
+      "all_count": 43,
+      "per_page": 50
+    },
+    "payload": [
+      {
+        "id": 6799,
+        "status": "open",
+        "created_at": 1794938706,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6793,
+        "status": "open",
+        "created_at": 1794934567,
+        "waiting_since": 1794941772,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6774,
+        "status": "open",
+        "created_at": 1794849354,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6791,
+        "status": "open",
+        "created_at": 1794931583,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6759,
+        "status": "open",
+        "created_at": 1794831704,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 140,
+            "name": "Gabriela"
+          }
+        }
+      },
+      {
+        "id": 6798,
+        "status": "open",
+        "created_at": 1794938076,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 60,
+            "name": "Thiago"
+          }
+        }
+      },
+      {
+        "id": 6795,
+        "status": "open",
+        "created_at": 1794935924,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 31,
+        "status": "open",
+        "created_at": 1765916000,
+        "waiting_since": 1794316300,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 6772,
+        "status": "open",
+        "created_at": 1794847789,
+        "waiting_since": 1794937273,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6401,
+        "status": "open",
+        "created_at": 1793105685,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 60,
+            "name": "Thiago"
+          }
+        }
+      },
+      {
+        "id": 6760,
+        "status": "open",
+        "created_at": 1794832401,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 4806,
+        "status": "open",
+        "created_at": 1786624109,
+        "waiting_since": 1794934599,
+        "meta": {
+          "assignee": {
+            "id": 63,
+            "name": "Rafael"
+          }
+        }
+      },
+      {
+        "id": 24,
+        "status": "open",
+        "created_at": 1765914444,
+        "waiting_since": 1787677930,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 6785,
+        "status": "open",
+        "created_at": 1794918275,
+        "waiting_since": 1794928246,
+        "meta": {
+          "assignee": {
+            "id": 140,
+            "name": "Gabriela"
+          }
+        }
+      },
+      {
+        "id": 6640,
+        "status": "open",
+        "created_at": 1794245726,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 63,
+            "name": "Rafael"
+          }
+        }
+      },
+      {
+        "id": 6726,
+        "status": "open",
+        "created_at": 1794586793,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 6752,
+        "status": "open",
+        "created_at": 1794826011,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 127,
+        "status": "open",
+        "created_at": 1766171428,
+        "waiting_since": 1792601043,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 6045,
+        "status": "open",
+        "created_at": 1791380290,
+        "waiting_since": 1791380290,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 6638,
+        "status": "open",
+        "created_at": 1794241963,
+        "waiting_since": 1794602736,
+        "meta": {
+          "assignee": {
+            "id": 60,
+            "name": "Thiago"
+          }
+        }
+      },
+      {
+        "id": 6379,
+        "status": "open",
+        "created_at": 1793026099,
+        "waiting_since": 1794587447,
+        "meta": {
+          "assignee": {
+            "id": 59,
+            "name": "Victor"
+          }
+        }
+      },
+      {
+        "id": 6415,
+        "status": "open",
+        "created_at": 1793130435,
+        "waiting_since": 1794495866,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 6217,
+        "status": "open",
+        "created_at": 1792071134,
+        "waiting_since": 1792071134,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 4213,
+        "status": "open",
+        "created_at": 1784222766,
+        "waiting_since": 1788399704,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 290,
+        "status": "open",
+        "created_at": 1767618001,
+        "waiting_since": 1793299831,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 5055,
+        "status": "open",
+        "created_at": 1787340544,
+        "waiting_since": 1792586010,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 6312,
+        "status": "open",
+        "created_at": 1792502253,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 63,
+            "name": "Rafael"
+          }
+        }
+      },
+      {
+        "id": 6332,
+        "status": "open",
+        "created_at": 1792601859,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 5708,
+        "status": "open",
+        "created_at": 1790083398,
+        "waiting_since": 1791296176,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 5413,
+        "status": "open",
+        "created_at": 1788889766,
+        "waiting_since": 1788890678,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 6175,
+        "status": "open",
+        "created_at": 1791921242,
+        "waiting_since": 1791921242,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 5975,
+        "status": "open",
+        "created_at": 1791057852,
+        "waiting_since": 1791491863,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 4949,
+        "status": "open",
+        "created_at": 1787081283,
+        "waiting_since": 1791906513,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 6009,
+        "status": "open",
+        "created_at": 1791291212,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 966,
+        "status": "open",
+        "created_at": 1770382597,
+        "waiting_since": 1790795104,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 5435,
+        "status": "open",
+        "created_at": 1788971110,
+        "waiting_since": 1790016222,
+        "meta": {
+          "assignee": {
+            "id": 63,
+            "name": "Rafael"
+          }
+        }
+      },
+      {
+        "id": 5350,
+        "status": "open",
+        "created_at": 1788464512,
+        "waiting_since": 1788464512,
+        "meta": {
+          "assignee": {
+            "id": 58,
+            "name": "Rildo"
+          }
+        }
+      },
+      {
+        "id": 5070,
+        "status": "open",
+        "created_at": 1787509192,
+        "waiting_since": 1787509192,
+        "meta": {
+          "assignee": null
+        }
+      },
+      {
+        "id": 5015,
+        "status": "open",
+        "created_at": 1787245509,
+        "waiting_since": 1787246207,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 4756,
+        "status": "open",
+        "created_at": 1786470010,
+        "waiting_since": 1786470010,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 4437,
+        "status": "open",
+        "created_at": 1785345804,
+        "waiting_since": 1786455396,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 4121,
+        "status": "open",
+        "created_at": 1783954471,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      },
+      {
+        "id": 3661,
+        "status": "open",
+        "created_at": 1782240837,
+        "waiting_since": 0,
+        "meta": {
+          "assignee": {
+            "id": 57,
+            "name": "Rodrigo Rodrigues"
+          }
+        }
+      }
+    ]
+  }
+}

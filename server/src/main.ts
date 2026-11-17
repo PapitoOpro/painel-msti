@@ -4,14 +4,15 @@ import { logger } from './logger.js';
 import { buildServer } from './http.js';
 import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
+import { createWootdeskCollector } from './collectors/wootdesk.js';
 import { Store } from './store.js';
 import type { Collector } from './types.js';
 
 const config = loadConfig(process.env);
 const store = new Store();
 
-// Collectors are registered here as they are implemented (tasks 4-6).
-const collectors: Collector<unknown>[] = [];
+// Bom Controle and 3CX collectors are added as they are implemented.
+const collectors: Collector<unknown>[] = [createWootdeskCollector(config)];
 
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);
 const app = buildServer({

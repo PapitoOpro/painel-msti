@@ -1,0 +1,44 @@
+[
+  {
+    "id": 115,
+    "name": "Agente TV",
+    "role": "agent",
+    "availability_status": "offline"
+  },
+  {
+    "id": 140,
+    "name": "Gabriela",
+    "role": "agent",
+    "availability_status": "offline"
+  },
+  {
+    "id": 63,
+    "name": "Rafael",
+    "role": "administrator",
+    "availability_status": "busy"
+  },
+  {
+    "id": 58,
+    "name": "Rildo",
+    "role": "agent",
+    "availability_status": "online"
+  },
+  {
+    "id": 57,
+    "name": "Rodrigo Rodrigues",
+    "role": "administrator",
+    "availability_status": "busy"
+  },
+  {
+    "id": 60,
+    "name": "Thiago",
+    "role": "agent",
+    "availability_status": "busy"
+  },
+  {
+    "id": 59,
+    "name": "Victor",
+    "role": "administrator",
+    "availability_status": "busy"
+  }
+]

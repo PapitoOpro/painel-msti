@@ -1,0 +1,22 @@
+{
+  "conversations_count": 139,
+  "conversations_with_activity_count": 163,
+  "conversations_reopened_count": 2,
+  "incoming_messages_count": 1945,
+  "outgoing_messages_count": 1098,
+  "avg_first_response_time": 13178.689075630253,
+  "avg_resolution_time": 346909.9756097561,
+  "resolutions_count": 164,
+  "reply_time": 10043.678181818183,
+  "previous": {
+    "conversations_count": 147,
+    "conversations_with_activity_count": 172,
+    "conversations_reopened_count": 2,
+    "incoming_messages_count": 2098,
+    "outgoing_messages_count": 1098,
+    "avg_first_response_time": 82966.25714285714,
+    "avg_resolution_time": 160993.97163120567,
+    "resolutions_count": 141,
+    "reply_time": 31637.109615384616
+  }
+}
