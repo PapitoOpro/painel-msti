@@ -1,6 +1,36 @@
-{ "value": [
-  { "DisplayName": "Ana", "IsRegistered": true, "CurrentProfileName": "Available", "Enabled": true },
-  { "DisplayName": "Beto", "IsRegistered": true, "CurrentProfileName": "Away", "Enabled": true },
-  { "DisplayName": "Caio", "IsRegistered": false, "CurrentProfileName": "Available", "Enabled": true },
-  { "DisplayName": "Dora", "IsRegistered": true, "CurrentProfileName": "Available", "Enabled": false }
-] }
+{
+ "value": [
+  {
+   "Number": "1001",
+   "DisplayName": "Ana",
+   "IsRegistered": true,
+   "CurrentProfileName": "Available",
+   "QueueStatus": "LoggedIn",
+   "Enabled": true
+  },
+  {
+   "Number": "1002",
+   "DisplayName": "Beto",
+   "IsRegistered": true,
+   "CurrentProfileName": "Away",
+   "QueueStatus": "LoggedOut",
+   "Enabled": true
+  },
+  {
+   "Number": "1003",
+   "DisplayName": "Caio",
+   "IsRegistered": false,
+   "CurrentProfileName": "Available",
+   "QueueStatus": "LoggedIn",
+   "Enabled": true
+  },
+  {
+   "Number": "1004",
+   "DisplayName": "Dora",
+   "IsRegistered": true,
+   "CurrentProfileName": "Available",
+   "QueueStatus": "LoggedIn",
+   "Enabled": false
+  }
+ ]
+}

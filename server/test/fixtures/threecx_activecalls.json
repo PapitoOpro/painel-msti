@@ -1,6 +1,36 @@
-{ "value": [
-  { "Id": 1, "Status": "Talking", "Callee": "101" },
-  { "Id": 2, "Status": "Routing", "Callee": "8000" },
-  { "Id": 3, "Status": "Routing", "Callee": "8003" },
-  { "Id": 4, "Status": "Talking", "Callee": "102" }
-] }
+{
+ "value": [
+  {
+   "Id": 1,
+   "Status": "Talking",
+   "Caller": "1001 Ana",
+   "Callee": "55 11999990001 (11999990001)",
+   "EstablishedAt": "2026-11-18T13:15:00Z",
+   "ServerNow": "2026-11-18T13:20:00Z"
+  },
+  {
+   "Id": 2,
+   "Status": "Routing",
+   "Caller": "55 11977770003 (11977770003)",
+   "Callee": "8000",
+   "EstablishedAt": null,
+   "ServerNow": "2026-11-18T13:20:00Z"
+  },
+  {
+   "Id": 3,
+   "Status": "Routing",
+   "Caller": "55 11966660004 (11966660004)",
+   "Callee": "8003",
+   "EstablishedAt": null,
+   "ServerNow": "2026-11-18T13:20:00Z"
+  },
+  {
+   "Id": 4,
+   "Status": "Talking",
+   "Caller": "55 11988880002 (11988880002)",
+   "Callee": "1002 Beto",
+   "EstablishedAt": "2026-11-18T13:00:00Z",
+   "ServerNow": "2026-11-18T13:20:00Z"
+  }
+ ]
+}

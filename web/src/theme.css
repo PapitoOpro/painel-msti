@@ -142,3 +142,16 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 @media (prefers-reduced-motion: reduce) {
   .aurora__blob, .floor__grid, .otp:focus-within .otp__box--active { animation: none; }
 }
+
+.calls, .agents { list-style: none; margin: 0 0 12px; padding: 0; }
+.call { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; margin: 6px 0; border: 1px solid var(--line); border-radius: 8px; }
+.call--long { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.call--long b { color: var(--warn); }
+.agent { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.agent small { color: var(--muted); }
+.agent__name { flex: 0 1 auto; }
+.agent .tag { margin-left: auto; }
+.agent .tag + .tag { margin-left: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
+.dot--ok { background: #4be3a0; }
+.dot--away { background: #ffb84d; }

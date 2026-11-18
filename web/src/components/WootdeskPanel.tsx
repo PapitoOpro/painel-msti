@@ -1,21 +1,13 @@
 import type { AgentStatus, StatusEvent, WootdeskData } from '../types';
 import { AssigneeGroup, groupByAssignee } from './AssigneeGroup';
 import { ConversationRow } from './ConversationRow';
+import { Stat } from './Stat';
 
 const RECENT_EVENT_MS = 5 * 60_000;
 
 const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const minutes = (s: number | null): string => (s === null ? '—' : `${Math.round(s / 60)} min`);
 const verb = (to: AgentStatus): string => (to === 'offline' ? 'ficou OFFLINE' : to === 'busy' ? 'ficou OCUPADO' : 'voltou ONLINE');
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="stat">
-      <span className="stat__value">{value}</span>
-      <span className="stat__label">{label}</span>
-    </div>
-  );
-}
 
 function EventLine({ e }: { e: StatusEvent }) {
   return (

@@ -50,11 +50,29 @@ export interface BomControleData {
   byPriority: { priority: string; count: number }[];
 }
 
+export interface ThreeCxAgent {
+  name: string;
+  /** Portuguese label for the 3CX presence profile (Disponível, Ausente, ...). */
+  status: string;
+  inCall: boolean;
+  queueLoggedIn: boolean;
+}
+
+export interface ThreeCxCall {
+  /** Internal agents on the call. Empty when no known agent is on it. Phone numbers are never included. */
+  agents: string[];
+  seconds: number;
+}
+
 export interface ThreeCxData {
   activeCalls: number;
   missedToday: number | null;
   queueWaiting: number;
-  agents: { name: string; status: string }[];
+  longCallMin: number;
+  /** Enabled extensions without a connected phone/softphone. */
+  disconnected: number;
+  agents: ThreeCxAgent[];
+  calls: ThreeCxCall[];
 }
 
 export interface ChatMessage {

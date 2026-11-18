@@ -1,20 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Login } from './components/Login';
 import { SourceCard } from './components/SourceCard';
+import { Stat } from './components/Stat';
+import { ThreeCxPanel } from './components/ThreeCxPanel';
 import { WootdeskPanel } from './components/WootdeskPanel';
 import { useAlerts } from './hooks/useAlerts';
 import { useSnapshot } from './hooks/useSnapshot';
 
 type Theme = 'dark' | 'light';
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="stat">
-      <span className="stat__value">{value}</span>
-      <span className="stat__label">{label}</span>
-    </div>
-  );
-}
 
 function List({ rows }: { rows: { key: string; value: number | string }[] }) {
   return (
@@ -72,16 +65,7 @@ export default function App() {
             )}
           </SourceCard>
           <SourceCard title="3CX" state={snapshot.threecx}>
-            {(d) => (
-              <>
-                <div className="stats">
-                  <Stat label="Chamadas ativas" value={d.activeCalls} />
-                  <Stat label="Perdidas hoje" value={d.missedToday ?? '—'} />
-                  <Stat label="Na fila" value={d.queueWaiting} />
-                </div>
-                <List rows={d.agents.map((a) => ({ key: a.name, value: a.status }))} />
-              </>
-            )}
+            {(d) => <ThreeCxPanel data={d} />}
           </SourceCard>
         </main>
       )}

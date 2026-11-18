@@ -4,7 +4,7 @@ import { createThreeCxCollector } from '../src/collectors/threecx.js';
 import type { Config } from '../src/config.js';
 
 const fx = (n: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/threecx_${n}.json`, import.meta.url), 'utf8'));
-const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec', countedQueues: ['8000'] } } as Config;
+const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec', countedQueues: ['8000'], longCallMin: 15 } } as Config;
 const json = (b: unknown, status = 200): Response =>
   new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
 
@@ -35,9 +35,15 @@ describe('threecx collector', () => {
       activeCalls: 2,
       missedToday: 5,
       queueWaiting: 1,
+      longCallMin: 15,
+      disconnected: 1,
       agents: [
-        { name: 'Ana', status: 'Available' },
-        { name: 'Beto', status: 'Away' },
+        { name: 'Ana', status: 'Disponível', inCall: true, queueLoggedIn: true },
+        { name: 'Beto', status: 'Ausente', inCall: true, queueLoggedIn: false },
+      ],
+      calls: [
+        { agents: ['Beto'], seconds: 1200 },
+        { agents: ['Ana'], seconds: 300 },
       ],
     });
   });
@@ -74,6 +80,7 @@ describe('threecx collector', () => {
     const usersUrl = urls.find((u) => u.includes('/Users'))!;
     expect(usersUrl).toContain('$select=');
     expect(usersUrl).not.toMatch(/VMPIN|AuthPassword|DeskphonePassword/);
+    expect(usersUrl).toContain('Number');
     expect(urls.filter((u) => u.includes('/Users') || u.includes('/ActiveCalls')).every((u) => u.includes('$select='))).toBe(true);
   });
 
@@ -118,5 +125,31 @@ describe('threecx collector', () => {
     const odd = { value: [{ QueueDn: '8000', QueueDisplayName: 'x', ExtensionDn: '1', ExtensionDisplayName: 'y', QueueReceivedCount: 3, ExtensionAnsweredCount: 1, ExtensionDroppedCount: 0, TalkTime: '0', QueueAnsweredCount: 9, SortOrder: 1 }] };
     const { fetchFn } = setup({ report: json(odd) });
     expect((await createThreeCxCollector(cfg, fetchFn).collect()).missedToday).toBe(0);
+  });
+
+  it('never_outputs_external_phone_numbers_or_raw_party_strings', async () => {
+    const { fetchFn } = setup();
+    const out = JSON.stringify(await createThreeCxCollector(cfg, fetchFn).collect());
+    expect(out).not.toMatch(/11999990001|11988880002|11977770003|Caller|Callee/);
+  });
+
+  it('internal_call_between_two_agents_lists_both_and_unknown_parties_list_nobody', async () => {
+    const calls = { value: [
+      { Id: 9, Status: 'Talking', Caller: '1001 Ana', Callee: '1002 Beto', EstablishedAt: '2026-11-18T13:19:00Z', ServerNow: '2026-11-18T13:20:00Z' },
+      { Id: 10, Status: 'Talking', Caller: '55 11900000000 (11900000000)', Callee: '55 11911111111 (11911111111)', EstablishedAt: '2026-11-18T13:19:30Z', ServerNow: '2026-11-18T13:20:00Z' },
+    ] };
+    const base = setup();
+    const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes('/ActiveCalls') ? json(calls) : base.fetchFn(input, init)) as typeof fetch;
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.calls).toEqual([{ agents: ['Ana', 'Beto'], seconds: 60 }, { agents: [], seconds: 30 }]);
+  });
+
+  it('seconds_never_negative_when_clock_skews', async () => {
+    const calls = { value: [{ Id: 1, Status: 'Talking', Caller: '1001 Ana', Callee: '55 1 (1)', EstablishedAt: '2026-11-18T13:21:00Z', ServerNow: '2026-11-18T13:20:00Z' }] };
+    const base = setup();
+    const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes('/ActiveCalls') ? json(calls) : base.fetchFn(input, init)) as typeof fetch;
+    expect((await createThreeCxCollector(cfg, fetchFn).collect()).calls[0]!.seconds).toBe(0);
   });
 });

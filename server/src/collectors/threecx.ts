@@ -6,23 +6,37 @@ import type { Collector, ThreeCxData } from '../types.js';
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
 const tokenSchema = z.object({ access_token: z.string(), expires_in: z.number() });
-const activeCallsSchema = z.object({ value: z.array(z.object({ Status: z.string(), Callee: z.string().nullable().optional() })) });
+const activeCallsSchema = z.object({
+  value: z.array(
+    z.object({
+      Status: z.string(),
+      Caller: z.string().nullable().optional(),
+      Callee: z.string().nullable().optional(),
+      EstablishedAt: z.string().nullable().optional(),
+      ServerNow: z.string().nullable().optional(),
+    }),
+  ),
+});
 const queuePerfSchema = z.object({
   value: z.array(z.object({ QueueDn: z.string(), QueueReceivedCount: z.number(), QueueAnsweredCount: z.number() })),
 });
 const usersSchema = z.object({
   value: z.array(
     z.object({
+      Number: z.string(),
       DisplayName: z.string(),
       IsRegistered: z.boolean(),
       CurrentProfileName: z.string().nullable().optional(),
+      QueueStatus: z.string().nullable().optional(),
       Enabled: z.boolean(),
     }),
   ),
 });
 
 // Never request the full Users entity: it carries VMPIN and extension passwords.
-const ACTIVE_CALLS = '/xapi/v1/ActiveCalls?$select=Id,Status,Callee';
+// Caller/Callee are only used here to find the agent's extension; they are never returned.
+const ACTIVE_CALLS = '/xapi/v1/ActiveCalls?$select=Id,Status,Caller,Callee,EstablishedAt,ServerNow';
+const USERS = '/xapi/v1/Users?$select=Number,DisplayName,IsRegistered,CurrentProfileName,QueueStatus,Enabled';
 const SP_OFFSET_MS = 3 * 3_600_000; // America/Sao_Paulo, no DST
 const iso = (ms: number): string => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -30,7 +44,28 @@ function startOfTodaySaoPaulo(nowMs: number): number {
   const local = nowMs - SP_OFFSET_MS;
   return local - (local % 86_400_000) + SP_OFFSET_MS;
 }
-const USERS = '/xapi/v1/Users?$select=DisplayName,IsRegistered,CurrentProfileName,Enabled';
+
+const PROFILE_LABELS: Record<string, string> = {
+  Available: 'Disponível',
+  Away: 'Ausente',
+  'Out of office': 'Fora do escritório',
+  'Do not disturb': 'Não perturbe',
+};
+
+export function statusLabel(profile: string | null | undefined): string {
+  if (!profile) return 'Desconhecido';
+  if (/^Custom \d+$/i.test(profile)) return 'Personalizado';
+  return PROFILE_LABELS[profile] ?? profile;
+}
+
+const PROFILE_ORDER = ['Disponível', 'Ausente'];
+const rank = (label: string): number => {
+  const i = PROFILE_ORDER.indexOf(label);
+  return i === -1 ? PROFILE_ORDER.length : i;
+};
+
+/** Internal parties look like "1001 Ana"; external ones look like "55 11999990000 (11999990000)". */
+const extensionOf = (party: string | null | undefined): string | null => party?.match(/^(\d{2,6})\s/)?.[1] ?? null;
 
 export function createThreeCxCollector(
   cfg: Config,
@@ -93,19 +128,52 @@ export function createThreeCxCollector(
   return {
     id: 'threecx',
     async collect(): Promise<ThreeCxData> {
-      const calls = await get(ACTIVE_CALLS, activeCallsSchema);
+      const active = await get(ACTIVE_CALLS, activeCallsSchema);
       const users = await get(USERS, usersSchema);
       const counted = new Set(cfg.threecx.countedQueues);
-      const talking = calls.value.filter((c) => c.Status === 'Talking');
-      const waiting = calls.value.filter((c) => c.Status !== 'Talking' && c.Callee && counted.has(c.Callee));
+
+      const nameByExt = new Map(users.value.filter((u) => u.Enabled).map((u) => [u.Number, u.DisplayName]));
+      const talking = active.value.filter((c) => c.Status === 'Talking');
+      const waiting = active.value.filter((c) => c.Status !== 'Talking' && c.Callee && counted.has(c.Callee));
+
+      const inCall = new Set<string>();
+      const calls = talking
+        .map((c) => {
+          const agents: string[] = [];
+          for (const party of [c.Caller, c.Callee]) {
+            const ext = extensionOf(party);
+            const name = ext ? nameByExt.get(ext) : undefined;
+            if (ext && name) {
+              inCall.add(ext);
+              agents.push(name);
+            }
+          }
+          const started = c.EstablishedAt ? Date.parse(c.EstablishedAt) : NaN;
+          const current = c.ServerNow ? Date.parse(c.ServerNow) : NaN;
+          const seconds = Number.isNaN(started) || Number.isNaN(current) ? 0 : Math.max(0, Math.floor((current - started) / 1000));
+          return { agents, seconds };
+        })
+        .sort((a, b) => b.seconds - a.seconds);
+
+      const enabled = users.value.filter((u) => u.Enabled);
+      const agents = enabled
+        .filter((u) => u.IsRegistered || inCall.has(u.Number))
+        .map((u) => ({
+          name: u.DisplayName,
+          status: statusLabel(u.CurrentProfileName),
+          inCall: inCall.has(u.Number),
+          queueLoggedIn: u.QueueStatus === 'LoggedIn',
+        }))
+        .sort((a, b) => Number(b.inCall) - Number(a.inCall) || rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
 
       return {
         activeCalls: talking.length,
         missedToday: await missedToday(counted),
         queueWaiting: waiting.length,
-        agents: users.value
-          .filter((u) => u.Enabled && u.IsRegistered)
-          .map((u) => ({ name: u.DisplayName, status: u.CurrentProfileName ?? 'Unknown' })),
+        longCallMin: cfg.threecx.longCallMin,
+        disconnected: enabled.filter((u) => !u.IsRegistered && !inCall.has(u.Number)).length,
+        agents,
+        calls,
       };
     },
   };

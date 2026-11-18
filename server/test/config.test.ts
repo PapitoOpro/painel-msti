@@ -45,6 +45,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...full, THREECX_COUNTED_QUEUES: '8000, 8003' }).threecx.countedQueues).toEqual(['8000', '8003']);
   });
 
+  it('threecx_long_call_threshold_defaults_to_15_minutes', () => {
+    expect(loadConfig(full).threecx.longCallMin).toBe(15);
+    expect(loadConfig({ ...full, THREECX_LONG_CALL_MIN: '20' }).threecx.longCallMin).toBe(20);
+  });
+
   it('rejects_malformed_holiday_dates', () => {
     expect(() => loadConfig({ ...full, HOLIDAYS: '25/12/2026' })).toThrow(/HOLIDAYS/);
   });
