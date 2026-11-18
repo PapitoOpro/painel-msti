@@ -22,7 +22,7 @@ export interface BomControleData {
 
 export interface ThreeCxData {
   activeCalls: number;
-  missedToday: number;
+  missedToday: number | null;
   queueWaiting: number;
   agents: { name: string; status: string }[];
 }

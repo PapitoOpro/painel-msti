@@ -4,6 +4,7 @@ import { logger } from './logger.js';
 import { buildServer } from './http.js';
 import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
+import { createThreeCxCollector } from './collectors/threecx.js';
 import { createWootdeskCollector } from './collectors/wootdesk.js';
 import { Store } from './store.js';
 import type { Collector } from './types.js';
@@ -12,8 +13,7 @@ const config = loadConfig(process.env);
 // Bom Controle has no ticket API (confirmed by their support, 2026-11-17): card shows "em breve".
 const store = new Store({ disabled: ['bomcontrole'] });
 
-// The 3CX collector is added once its credentials are available.
-const collectors: Collector<unknown>[] = [createWootdeskCollector(config)];
+const collectors: Collector<unknown>[] = [createWootdeskCollector(config), createThreeCxCollector(config)];
 
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);
 const app = buildServer({

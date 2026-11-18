@@ -81,7 +81,7 @@ export default function App() {
               <>
                 <div className="stats">
                   <Stat label="Chamadas ativas" value={d.activeCalls} />
-                  <Stat label="Perdidas hoje" value={d.missedToday} />
+                  <Stat label="Perdidas hoje" value={d.missedToday ?? "—"} />
                   <Stat label="Na fila" value={d.queueWaiting} />
                 </div>
                 <List rows={d.agents.map((a) => ({ key: a.name, value: a.status }))} />

@@ -1,0 +1,6 @@
+{ "value": [
+  { "DisplayName": "Ana", "IsRegistered": true, "CurrentProfileName": "Available", "Enabled": true },
+  { "DisplayName": "Beto", "IsRegistered": true, "CurrentProfileName": "Away", "Enabled": true },
+  { "DisplayName": "Caio", "IsRegistered": false, "CurrentProfileName": "Available", "Enabled": true },
+  { "DisplayName": "Dora", "IsRegistered": true, "CurrentProfileName": "Available", "Enabled": false }
+] }
