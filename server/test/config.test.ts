@@ -50,6 +50,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...full, THREECX_LONG_CALL_MIN: '20' }).threecx.longCallMin).toBe(20);
   });
 
+  it('threecx_ignored_agents_default_to_the_telepol_maintenance_extension', () => {
+    expect(loadConfig(full).threecx.ignoreAgents).toEqual(['Telepol Manutenção']);
+    expect(loadConfig({ ...full, THREECX_IGNORE_AGENTS: 'Telepol Manutenção, Teste' }).threecx.ignoreAgents).toEqual(['Telepol Manutenção', 'Teste']);
+  });
+
   it('rejects_malformed_holiday_dates', () => {
     expect(() => loadConfig({ ...full, HOLIDAYS: '25/12/2026' })).toThrow(/HOLIDAYS/);
   });

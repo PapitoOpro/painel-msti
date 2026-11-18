@@ -31,6 +31,14 @@
    "CurrentProfileName": "Available",
    "QueueStatus": "LoggedIn",
    "Enabled": false
+  },
+  {
+   "Number": "1005",
+   "DisplayName": "Telepol Manutenção",
+   "IsRegistered": true,
+   "CurrentProfileName": "Available",
+   "QueueStatus": "LoggedIn",
+   "Enabled": true
   }
  ]
 }

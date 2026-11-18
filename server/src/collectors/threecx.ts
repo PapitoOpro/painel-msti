@@ -132,30 +132,39 @@ export function createThreeCxCollector(
       const users = await get(USERS, usersSchema);
       const counted = new Set(cfg.threecx.countedQueues);
 
+      const ignored = new Set(cfg.threecx.ignoreAgents);
       const nameByExt = new Map(users.value.filter((u) => u.Enabled).map((u) => [u.Number, u.DisplayName]));
-      const talking = active.value.filter((c) => c.Status === 'Talking');
+      const isIgnored = (ext: string): boolean => ignored.has(nameByExt.get(ext) ?? '');
+      const talkingAll = active.value.filter((c) => c.Status === 'Talking');
       const waiting = active.value.filter((c) => c.Status !== 'Talking' && c.Callee && counted.has(c.Callee));
 
       const inCall = new Set<string>();
-      const calls = talking
+      const parsed = talkingAll
         .map((c) => {
           const agents: string[] = [];
+          let touchesIgnored = false;
           for (const party of [c.Caller, c.Callee]) {
             const ext = extensionOf(party);
             const name = ext ? nameByExt.get(ext) : undefined;
-            if (ext && name) {
-              inCall.add(ext);
-              agents.push(name);
+            if (!ext || !name) continue;
+            if (isIgnored(ext)) {
+              touchesIgnored = true;
+              continue;
             }
+            inCall.add(ext);
+            agents.push(name);
           }
           const started = c.EstablishedAt ? Date.parse(c.EstablishedAt) : NaN;
           const current = c.ServerNow ? Date.parse(c.ServerNow) : NaN;
           const seconds = Number.isNaN(started) || Number.isNaN(current) ? 0 : Math.max(0, Math.floor((current - started) / 1000));
-          return { agents, seconds };
+          return { agents, seconds, onlyIgnored: touchesIgnored && agents.length === 0 };
         })
+        // maintenance calls on an ignored extension are not customer service
+        .filter((c) => !c.onlyIgnored)
         .sort((a, b) => b.seconds - a.seconds);
+      const calls = parsed.map(({ agents, seconds }) => ({ agents, seconds }));
 
-      const enabled = users.value.filter((u) => u.Enabled);
+      const enabled = users.value.filter((u) => u.Enabled && !ignored.has(u.DisplayName));
       const agents = enabled
         .filter((u) => u.IsRegistered || inCall.has(u.Number))
         .map((u) => ({
@@ -167,7 +176,7 @@ export function createThreeCxCollector(
         .sort((a, b) => Number(b.inCall) - Number(a.inCall) || rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
 
       return {
-        activeCalls: talking.length,
+        activeCalls: calls.length,
         missedToday: await missedToday(counted),
         queueWaiting: waiting.length,
         longCallMin: cfg.threecx.longCallMin,

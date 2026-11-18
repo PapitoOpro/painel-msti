@@ -4,7 +4,7 @@ import { createThreeCxCollector } from '../src/collectors/threecx.js';
 import type { Config } from '../src/config.js';
 
 const fx = (n: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/threecx_${n}.json`, import.meta.url), 'utf8'));
-const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec', countedQueues: ['8000'], longCallMin: 15 } } as Config;
+const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec', countedQueues: ['8000'], longCallMin: 15, ignoreAgents: ['Telepol Manutenção'] } } as Config;
 const json = (b: unknown, status = 200): Response =>
   new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
 
@@ -151,5 +151,26 @@ describe('threecx collector', () => {
     const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
       String(input).includes('/ActiveCalls') ? json(calls) : base.fetchFn(input, init)) as typeof fetch;
     expect((await createThreeCxCollector(cfg, fetchFn).collect()).calls[0]!.seconds).toBe(0);
+  });
+
+  it('ignored_agents_never_appear_in_the_agent_list_or_the_disconnected_count', async () => {
+    const { fetchFn } = setup();
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.agents.map((a) => a.name)).not.toContain('Telepol Manutenção');
+    expect(data.disconnected).toBe(1); // only Caio; the ignored extension is not counted either way
+  });
+
+  it('call_with_only_an_ignored_agent_is_not_counted_and_mixed_call_shows_only_the_real_agent', async () => {
+    const calls = { value: [
+      { Id: 1, Status: 'Talking', Caller: '1005 Telepol Manutenção', Callee: '55 11900000000 (11900000000)', EstablishedAt: '2026-11-18T13:10:00Z', ServerNow: '2026-11-18T13:20:00Z' },
+      { Id: 2, Status: 'Talking', Caller: '1005 Telepol Manutenção', Callee: '1001 Ana', EstablishedAt: '2026-11-18T13:19:00Z', ServerNow: '2026-11-18T13:20:00Z' },
+    ] };
+    const base = setup();
+    const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes('/ActiveCalls') ? json(calls) : base.fetchFn(input, init)) as typeof fetch;
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.activeCalls).toBe(1);
+    expect(data.calls).toEqual([{ agents: ['Ana'], seconds: 60 }]);
+    expect(JSON.stringify(data)).not.toContain('Telepol');
   });
 });
