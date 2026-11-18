@@ -15,7 +15,7 @@
 - Linguagem: TypeScript strict ponta a ponta; type hints obrigatórios (sem `any`).
 - Fontes: Wootdesk `https://app.wootdesk.com.br` conta `3`; Bom Controle `https://new.bomcontrole.com.br`; 3CX `https://msti.my3cx.com.br:5001` (v20 Update 10).
 - Polling: 30s por fonte. Sem banco, sem histórico.
-- Privacidade: só agregados, nº do ticket e nome da empresa. Nunca conteúdo de mensagem, telefone, gravação ou transcrição.
+- Privacidade (revisada em 2026-11-18, Task 12): visão geral e TV mostram só nº da conversa e nome do contato. Últimas mensagens só ao clicar, só para o gestor logado, repassadas na hora (sem cache nem log). Telefone nunca, nem mascarado. Gravação/transcrição do 3CX nunca. Risco LGPD registrado: dados de clientes visíveis ao gestor.
 - Chaves só no backend (variáveis de ambiente), nunca no navegador nem no Git. `.env` no `.gitignore`.
 - Logs estruturados em JSON (pino). Erros tratados explicitamente, sem `catch` vazio.
 - Login: código por e-mail, só `@mstiautomacao.com.br`, lista de autorizados em `ALLOWED_EMAILS`.
@@ -31,6 +31,7 @@
 - Código de e-mail errado, expirado, reutilizado ou e-mail fora da lista: acesso negado, sem revelar se o e-mail existe. (Task 8)
 - Muitas tentativas de código: bloqueio por rate limit. (Task 8)
 - Queda do SSE no navegador: reconecta e mostra "desatualizado" se `updatedAt` > 90s. (Task 9)
+- Mensagem que chega sexta 17:55 e segunda feriado: o relógio só começa no próximo dia útil às 9h. (Task 12)
 
 ---
 
@@ -218,6 +219,37 @@ Este é o único ponto com risco real. As Tasks 4–6 só começam depois dele.
 - [ ] **Step 5:** Demonstração aos gestores e lista de ajustes pós-MVP.
 
 ---
+
+### Task 12: Prazos de resposta, status da equipe e conversas (pós-MVP)
+
+Decisões do usuário (2026-11-18): prazo único de **10 min**, "perto do limite" a partir de 80%; atendimento **seg a sex, 9h às 18h (America/Sao_Paulo)**; mensagens fora do horário não têm contagem, entram no bloco "Fora do horário" e o relógio começa às 9h do próximo dia útil; feriados em lista de configuração; uma equipe técnica só (sem setores); status online/ocupado/offline com aviso de mudança.
+
+**Files:**
+- Create: `server/src/businessHours.ts`, `server/src/sla.ts`, `server/src/statusTracker.ts`
+- Modify: `server/src/collectors/wootdesk.ts`, `server/src/types.ts`, `server/src/config.ts`, `server/src/http.ts`, `web/src/App.tsx`, `web/src/theme.css`
+- Test: `server/test/businessHours.test.ts`, `server/test/sla.test.ts`, `server/test/statusTracker.test.ts`, `server/test/conversationRoute.test.ts`
+
+**Interfaces:**
+- Produces:
+  - `isBusinessTime(d: Date, holidays: string[]): boolean`
+  - `businessMinutesBetween(from: Date, to: Date, holidays: string[]): number`
+  - `classifyConversation(waitingSince: number | null, now: Date, cfg: { limitMin: number; holidays: string[] }): 'waiting_customer' | 'outside_hours' | 'ok' | 'near' | 'overdue'`
+  - `class StatusTracker { update(agents: { name: string; status: 'online' | 'busy' | 'offline' }[], now: Date): void; recent(): StatusEvent[] }`
+  - `GET /api/conversations/:id/messages` (sessão obrigatória; devolve até 6 `{ out: boolean; who: string; ts: number; text: string }`, sem telefone, sem anexos, sem cache, sem log do corpo)
+  - Config: `SLA_LIMIT_MIN` (padrão 10), `BUSINESS_HOURS_START` (09:00), `BUSINESS_HOURS_END` (18:00), `HOLIDAYS` (datas YYYY-MM-DD separadas por vírgula)
+
+- [ ] **Step 1:** Testes de `businessHours`: `sunday_has_zero_business_minutes`, `friday_17_55_to_monday_09_05_is_10_minutes`, `holiday_is_skipped`, `boundaries_09_00_inclusive_18_00_exclusive`, `uses_sao_paulo_time_not_utc`.
+- [ ] **Step 2:** Rodar (FAIL), implementar `businessHours.ts`, rodar (PASS).
+- [ ] **Step 3:** Testes de `classifyConversation`: `message_in_hours_over_10_is_overdue`, `at_8_minutes_is_near`, `received_out_of_hours_is_outside_hours_until_09_00_then_counts`, `null_waiting_since_is_waiting_customer`. Implementar e rodar.
+- [ ] **Step 4:** Testes de `StatusTracker`: `first_update_emits_no_events`, `change_emits_event_with_from_and_to`, `keeps_last_200_events`. Implementar e rodar.
+- [ ] **Step 5:** Estender `WootdeskData` com `agentsStatus`, `sla` (`{ overdue, near, outsideHours: { count, oldestAt } }` com nº da conversa e nome do contato) e ajustar os testes do coletor com novas fixtures sanitizadas. Ignorar contas que não são atendentes (lista `IGNORE_AGENTS`).
+- [ ] **Step 6:** Testes da rota de mensagens: `requires_session`, `rejects_non_numeric_id`, `output_has_no_phone_or_attachments`, `does_not_cache`. Implementar e rodar.
+- [ ] **Step 7:** Front: faixa "N fora do prazo", bloco "Fora do horário", chips de equipe com destaque de mudança de status, lista de conversas com abertura das mensagens ao clicar, bipe e título da aba. Testes de componente.
+- [ ] **Step 8:** Rodar a suíte inteira, validar com dados reais e commitar.
+
+**Riscos a validar antes de concluir:**
+- Com o bot respondendo, `waiting_since` pode ser zerado por mensagens do bot e não refletir a espera pela resposta humana. Validar com conversas reais antes de confiar no número.
+- Exibir contato e mensagens na tela do gestor: dados de clientes (LGPD). Aprovado pelo usuário em 2026-11-18.
 
 ## Cronograma estimado
 
