@@ -27,7 +27,9 @@ export function groupByAssignee(overdue: ConvRef[], near: ConvRef[]): Group[] {
   return groups.sort((a, b) => Number(b.assignee === null) - Number(a.assignee === null) || b.worstMin - a.worstMin);
 }
 
-export function AssigneeGroup({ group }: { group: Group }) {
+const defaultTag = (n: number): string => `${n} fora`;
+
+export function AssigneeGroup({ group, overdueTag = defaultTag }: { group: Group; overdueTag?: (n: number) => string }) {
   const [open, setOpen] = useState(false);
   const name = group.assignee ?? 'Sem atendente';
   const total = group.overdue.length + group.near.length;
@@ -40,7 +42,7 @@ export function AssigneeGroup({ group }: { group: Group }) {
           {name}
         </span>
         <span className="agroup__tags">
-          {group.overdue.length > 0 && <span className="tag tag--bad">{group.overdue.length} fora</span>}
+          {group.overdue.length > 0 && <span className="tag tag--bad">{overdueTag(group.overdue.length)}</span>}
           {group.near.length > 0 && <span className="tag tag--warn">{group.near.length} perto</span>}
           <small>
             {total} {total === 1 ? 'conversa' : 'conversas'} · maior {group.worstMin} min

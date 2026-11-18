@@ -60,8 +60,12 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
         <section className="backlog">
           <h3>Fila antiga · {sla.backlog.length}</h3>
           <p className="muted">Aguardando resposta há mais de 1 dia útil.</p>
-          {sla.backlog.map((c) => (
-            <ConversationRow key={c.id} conv={c} />
+          {groupByAssignee(sla.backlog, []).map((g) => (
+            <AssigneeGroup
+              key={g.assignee ?? '(sem atendente)'}
+              group={g}
+              overdueTag={(n) => `${n} ${n === 1 ? 'antiga' : 'antigas'}`}
+            />
           ))}
         </section>
       )}

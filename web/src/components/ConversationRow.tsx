@@ -29,8 +29,7 @@ export function ConversationRow({ conv }: { conv: ConvRef }) {
     <div className="conv">
       <button type="button" className="conv__head" aria-expanded={open} onClick={() => void toggle()}>
         <span>
-          conversa {conv.id}
-          {conv.contact ? ` (${conv.contact})` : ''}
+          {conv.contact ?? `conversa ${conv.id}`}
           {conv.assignee ? <small> · {conv.assignee}</small> : <small> · sem atendente</small>}
         </span>
         <b>{conv.waitingMin} min</b>

@@ -83,11 +83,11 @@ describe('WootdeskPanel', () => {
     expect(headers[2]).toMatch(/1 perto/);
     expect(headers[2]).toMatch(/40 min/);
     // conversations stay hidden until the group is opened
-    expect(screen.queryByRole('button', { name: /conversa 101/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Cliente A/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /grupo Rildo/i }));
-    expect(screen.getByRole('button', { name: /conversa 101/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /conversa 102/i })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /conversa 104/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Cliente A/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Cliente B/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Cliente D/i })).toBeNull();
   });
 
   it('backlog_is_listed_separately_and_does_not_inflate_the_overdue_banner', () => {
@@ -99,6 +99,32 @@ describe('WootdeskPanel', () => {
   it('groups_block_shows_shared_group_conversations', () => {
     render(<WootdeskPanel data={base} />);
     expect(screen.getByText(/Grupos · 1/i)).toBeTruthy();
+  });
+
+  it('backlog_is_grouped_by_assignee_with_unassigned_first', () => {
+    const data = {
+      ...base,
+      sla: {
+        ...base.sla,
+        overdue: [],
+        near: [],
+        backlog: [
+          { id: 201, contact: 'Cliente X', assignee: 'Thiago', waitingMin: 2000 },
+          { id: 202, contact: 'Cliente Y', assignee: 'Thiago', waitingMin: 1500 },
+          { id: 203, contact: 'Cliente W', assignee: null, waitingMin: 3000 },
+        ],
+      },
+    };
+    render(<WootdeskPanel data={data} />);
+    expect(screen.getByText(/Fila antiga · 3/i)).toBeTruthy();
+    const headers = screen.getAllByRole('button', { name: /^grupo /i }).map((b) => b.textContent ?? '');
+    expect(headers[0]).toMatch(/Sem atendente/);
+    expect(headers[1]).toMatch(/Thiago/);
+    expect(headers[1]).toMatch(/2 antigas/);
+    expect(headers[1]).toMatch(/2000 min/);
+    expect(screen.queryByRole('button', { name: /Cliente X/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /grupo Thiago/i }));
+    expect(screen.getByRole('button', { name: /Cliente X/i })).toBeTruthy();
   });
 
   it('no_backlog_or_groups_blocks_when_empty', () => {
@@ -127,7 +153,7 @@ describe('ConversationRow', () => {
     const f = vi.fn(async () => new Response(JSON.stringify([{ out: false, who: 'Cliente A', ts: 1, text: 'preciso de ajuda' }]), { status: 200 }));
     vi.stubGlobal('fetch', f);
     render(<ConversationRow conv={conv} />);
-    fireEvent.click(screen.getByRole('button', { name: /conversa 5/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Cliente A/i }));
     await waitFor(() => expect(screen.getByText('preciso de ajuda')).toBeTruthy());
     expect(f).toHaveBeenCalledWith('/api/conversations/5/messages');
   });
@@ -135,7 +161,7 @@ describe('ConversationRow', () => {
   it('shows_error_when_messages_unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 502 })));
     render(<ConversationRow conv={conv} />);
-    fireEvent.click(screen.getByRole('button', { name: /conversa 5/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Cliente A/i }));
     await waitFor(() => expect(screen.getByText(/Não foi possível carregar/i)).toBeTruthy());
   });
 });
@@ -153,5 +179,19 @@ describe('alerts', () => {
     expect(hasNewAlert(base, more)).toBe(true);
     const ev = { ...base, statusEvents: [{ name: 'Rildo', from: 'online' as const, to: 'offline' as const, ts: '2026-11-20T12:58:00Z' }] };
     expect(hasNewAlert(base, ev)).toBe(true);
+  });
+});
+
+describe('ConversationRow naming', () => {
+  it('row_starts_with_contact_name_without_conversa_prefix', () => {
+    render(<ConversationRow conv={{ id: 5, contact: 'Fernanda GAUCHA', assignee: 'Rildo', waitingMin: 491 }} />);
+    const btn = screen.getByRole('button', { name: /Fernanda GAUCHA/i });
+    expect(btn.textContent).toMatch(/^Fernanda GAUCHA/);
+    expect(btn.textContent).not.toMatch(/conversa 5/i);
+  });
+
+  it('falls_back_to_conversa_id_when_there_is_no_contact_name', () => {
+    render(<ConversationRow conv={{ id: 5, contact: null, assignee: null, waitingMin: 3 }} />);
+    expect(screen.getByRole('button', { name: /conversa 5/i })).toBeTruthy();
   });
 });
