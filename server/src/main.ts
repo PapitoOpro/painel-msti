@@ -6,6 +6,7 @@ import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createThreeCxCollector } from './collectors/threecx.js';
 import { createWootdeskCollector } from './collectors/wootdesk.js';
+import { createMessagesFetcher } from './collectors/wootdeskMessages.js';
 import { Store } from './store.js';
 import type { Collector } from './types.js';
 
@@ -22,6 +23,7 @@ const app = buildServer({
   allowedEmails: config.allowedEmails,
   sessionSecret: config.sessionSecret,
   webDir: resolve(process.cwd(), '../web/dist'),
+  messages: createMessagesFetcher(config),
 });
 
 const shutdown = async (): Promise<void> => {

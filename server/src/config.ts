@@ -23,6 +23,16 @@ const envSchema = z.object({
     .refine((list) => list.length > 0 && list.every((e) => e.endsWith(COMPANY_DOMAIN)), {
       message: `must be a list of ${COMPANY_DOMAIN} addresses`,
     }),
+  SLA_LIMIT_MIN: z.coerce.number().positive().default(10),
+  HOLIDAYS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((d) => d.trim()).filter(Boolean))
+    .refine((l) => l.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), { message: 'must be YYYY-MM-DD dates' }),
+  IGNORE_AGENTS: z
+    .string()
+    .default('Agente TV')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
   SESSION_SECRET: z.string().min(32),
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),
@@ -37,6 +47,8 @@ export interface Config {
   wootdesk: { url: string; accountId: string; token: string };
   threecx: { url: string; clientId: string; clientSecret: string };
   allowedEmails: string[];
+  sla: { limitMin: number; holidays: string[] };
+  ignoreAgents: string[];
   sessionSecret: string;
   smtp: { host: string; port: number; user: string; pass: string; from: string };
 }
@@ -54,6 +66,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     wootdesk: { url: e.WOOTDESK_URL, accountId: e.WOOTDESK_ACCOUNT_ID, token: e.WOOTDESK_TOKEN },
     threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET },
     allowedEmails: e.ALLOWED_EMAILS,
+    sla: { limitMin: e.SLA_LIMIT_MIN, holidays: e.HOLIDAYS },
+    ignoreAgents: e.IGNORE_AGENTS,
     sessionSecret: e.SESSION_SECRET,
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.SMTP_FROM },
   };

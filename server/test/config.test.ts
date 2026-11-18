@@ -31,6 +31,19 @@ describe('loadConfig', () => {
     expect(() => loadConfig(rest)).toThrow(/WOOTDESK_TOKEN/);
   });
 
+  it('sla_defaults_and_parsing', () => {
+    const def = loadConfig(full);
+    expect(def.sla).toEqual({ limitMin: 10, holidays: [] });
+    expect(def.ignoreAgents).toEqual(['Agente TV']);
+    const cfg = loadConfig({ ...full, SLA_LIMIT_MIN: '7', HOLIDAYS: '2026-12-25, 2027-01-01', IGNORE_AGENTS: 'Agente TV,Robo' });
+    expect(cfg.sla).toEqual({ limitMin: 7, holidays: ['2026-12-25', '2027-01-01'] });
+    expect(cfg.ignoreAgents).toEqual(['Agente TV', 'Robo']);
+  });
+
+  it('rejects_malformed_holiday_dates', () => {
+    expect(() => loadConfig({ ...full, HOLIDAYS: '25/12/2026' })).toThrow(/HOLIDAYS/);
+  });
+
   it('rejects allowed emails outside the company domain', () => {
     expect(() => loadConfig({ ...full, ALLOWED_EMAILS: 'x@gmail.com' })).toThrow(/ALLOWED_EMAILS/);
   });

@@ -1,12 +1,25 @@
 import { z } from 'zod';
+import { businessMinutesBetween } from '../businessHours.js';
 import type { Config } from '../config.js';
-import type { Collector, WootdeskData } from '../types.js';
+import { classifyConversation } from '../sla.js';
+import { StatusTracker } from '../statusTracker.js';
+import type { AgentStatus, Collector, ConvRef, WootdeskData } from '../types.js';
 
 const metaSchema = z.object({ meta: z.object({ all_count: z.number(), unassigned_count: z.number() }) });
 const summarySchema = z.object({ avg_first_response_time: z.number().nullable() });
+const agentsSchema = z.array(z.object({ name: z.string(), availability_status: z.string().nullable().optional() }));
 const listSchema = z.object({
   data: z.object({
-    payload: z.array(z.object({ meta: z.object({ assignee: z.object({ name: z.string() }).nullable().optional() }) })),
+    payload: z.array(
+      z.object({
+        id: z.number(),
+        waiting_since: z.number().nullable().optional(),
+        meta: z.object({
+          assignee: z.object({ name: z.string() }).nullable().optional(),
+          sender: z.object({ name: z.string().nullable().optional() }).nullable().optional(),
+        }),
+      }),
+    ),
   }),
 });
 
@@ -19,12 +32,15 @@ function startOfTodaySaoPaulo(now: Date): number {
   return Math.floor((dayStart + SP_OFFSET_MS) / 1000);
 }
 
+const toStatus = (s: string | null | undefined): AgentStatus => (s === 'online' || s === 'busy' ? s : 'offline');
+
 export function createWootdeskCollector(
   cfg: Config,
   fetchFn: typeof fetch = fetch,
   now: () => Date = () => new Date(),
 ): Collector<WootdeskData> {
   const { url, accountId, token } = cfg.wootdesk;
+  const tracker = new StatusTracker();
 
   async function get<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     const res = await fetchFn(`${url}${path}`, { headers: { api_access_token: token } });
@@ -38,29 +54,67 @@ export function createWootdeskCollector(
     id: 'wootdesk',
     async collect(): Promise<WootdeskData> {
       const a1 = `/api/v1/accounts/${accountId}`;
-      const since = startOfTodaySaoPaulo(now());
-      const until = Math.floor(now().getTime() / 1000);
+      const at = now();
+      const since = startOfTodaySaoPaulo(at);
+      const until = Math.floor(at.getTime() / 1000);
 
-      const [meta, summary] = await Promise.all([
+      const [meta, summary, agents] = await Promise.all([
         get(`${a1}/conversations/meta?status=open`, metaSchema),
         get(`/api/v2/accounts/${accountId}/reports/summary?type=account&since=${since}&until=${until}`, summarySchema),
+        get(`${a1}/agents`, agentsSchema),
       ]);
 
+      const agentsStatus = agents
+        .filter((a) => !cfg.ignoreAgents.includes(a.name))
+        .map((a) => ({ name: a.name, status: toStatus(a.availability_status) }));
+      tracker.update(agentsStatus, at);
+
       const perAgent = new Map<string, number>();
+      const overdue: ConvRef[] = [];
+      const near: ConvRef[] = [];
+      const outside: (ConvRef & { at: number })[] = [];
+
       for (let page = 1; page <= MAX_PAGES; page++) {
-        const list = await get(`${a1}/conversations?status=open&assignee_type=assigned&page=${page}`, listSchema);
+        const list = await get(`${a1}/conversations?status=open&assignee_type=all&page=${page}`, listSchema);
         if (list.data.payload.length === 0) break;
         for (const c of list.data.payload) {
-          const name = c.meta.assignee?.name;
-          if (name) perAgent.set(name, (perAgent.get(name) ?? 0) + 1);
+          const assignee = c.meta.assignee?.name ?? null;
+          if (assignee) perAgent.set(assignee, (perAgent.get(assignee) ?? 0) + 1);
+          const waiting = c.waiting_since ?? null;
+          const state = classifyConversation(waiting, at, cfg.sla);
+          if (waiting === null || state === 'ok' || state === 'waiting_customer') continue;
+          const ref: ConvRef = {
+            id: c.id,
+            contact: c.meta.sender?.name ?? null,
+            assignee,
+            waitingMin: Math.round(businessMinutesBetween(new Date(waiting * 1000), at, cfg.sla.holidays)),
+          };
+          if (state === 'overdue') overdue.push(ref);
+          else if (state === 'near') near.push(ref);
+          else outside.push({ ...ref, at: waiting });
         }
       }
+
+      const byWait = (x: ConvRef, y: ConvRef): number => y.waitingMin - x.waitingMin;
+      outside.sort((x, y) => x.at - y.at);
 
       return {
         open: meta.meta.all_count,
         unassigned: meta.meta.unassigned_count,
         firstResponseAvgSec: summary.avg_first_response_time,
         byAgent: [...perAgent.entries()].map(([name, open]) => ({ name, open })).sort((x, y) => y.open - x.open),
+        agentsStatus,
+        statusEvents: tracker.recent(),
+        sla: {
+          limitMin: cfg.sla.limitMin,
+          overdue: overdue.sort(byWait),
+          near: near.sort(byWait),
+          outsideHours: {
+            count: outside.length,
+            oldestAt: outside[0] ? new Date(outside[0].at * 1000).toISOString() : null,
+            conversations: outside.map(({ at: _at, ...ref }) => ref),
+          },
+        },
       };
     },
   };

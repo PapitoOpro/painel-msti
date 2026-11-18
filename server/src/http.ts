@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { registerAuth, type Mailer } from './auth.js';
 import type { Store } from './store.js';
+import type { ChatMessage } from './types.js';
 
 export interface ServerDeps {
   store: Store;
@@ -12,6 +13,7 @@ export interface ServerDeps {
   sessionSecret: string;
   secureCookie?: boolean;
   webDir?: string;
+  messages?: (id: number) => Promise<ChatMessage[]>;
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -29,6 +31,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.get('/healthz', async () => ({ status: 'ok' }));
 
   app.get('/api/snapshot', { preHandler: app.requireSession }, async () => deps.store.get());
+
+  const messages = deps.messages;
+  if (messages) {
+    app.get<{ Params: { id: string } }>('/api/conversations/:id/messages', { preHandler: app.requireSession }, async (req, reply) => {
+      if (!/^\d{1,12}$/.test(req.params.id)) return reply.code(400).send({ error: 'invalid_id' });
+      try {
+        const out = await messages(Number(req.params.id));
+        return await reply.header('cache-control', 'no-store').send(out);
+      } catch {
+        return reply.code(502).send({ error: 'upstream_unavailable' });
+      }
+    });
+  }
 
   const streams = new Set<ServerResponse>();
 

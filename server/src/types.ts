@@ -7,11 +7,37 @@ export interface SourceState<T> {
   error?: string;
 }
 
+export type AgentStatus = 'online' | 'busy' | 'offline';
+
+export interface StatusEvent {
+  name: string;
+  from: AgentStatus;
+  to: AgentStatus;
+  ts: string;
+}
+
+export interface ConvRef {
+  id: number;
+  contact: string | null;
+  assignee: string | null;
+  waitingMin: number;
+}
+
+export interface WootdeskSla {
+  limitMin: number;
+  overdue: ConvRef[];
+  near: ConvRef[];
+  outsideHours: { count: number; oldestAt: string | null; conversations: ConvRef[] };
+}
+
 export interface WootdeskData {
   open: number;
   unassigned: number;
   firstResponseAvgSec: number | null;
   byAgent: { name: string; open: number }[];
+  agentsStatus: { name: string; status: AgentStatus }[];
+  statusEvents: StatusEvent[];
+  sla: WootdeskSla;
 }
 
 export interface BomControleData {
@@ -25,6 +51,13 @@ export interface ThreeCxData {
   missedToday: number | null;
   queueWaiting: number;
   agents: { name: string; status: string }[];
+}
+
+export interface ChatMessage {
+  out: boolean;
+  who: string;
+  ts: number;
+  text: string;
 }
 
 export interface Collector<T> {
