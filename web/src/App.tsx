@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Login } from './components/Login';
 import { SourceCard } from './components/SourceCard';
+import { WootdeskPanel } from './components/WootdeskPanel';
+import { useAlerts } from './hooks/useAlerts';
 import { useSnapshot } from './hooks/useSnapshot';
 
 type Theme = 'dark' | 'light';
@@ -27,11 +29,12 @@ function List({ rows }: { rows: { key: string; value: number | string }[] }) {
   );
 }
 
-const minutes = (s: number | null): string => (s === null ? '—' : `${Math.round(s / 60)} min`);
-
 export default function App() {
   const { snapshot, stale, authRequired } = useSnapshot();
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') === 'light' ? 'light' : 'dark'));
+  const [muted, setMuted] = useState(false);
+
+  useAlerts(snapshot?.wootdesk.data ?? null, muted);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -46,6 +49,7 @@ export default function App() {
         <img src="/logo.png" alt="MSTI do Brasil" height={44} />
         <h1>Painel de operação</h1>
         {stale && <span className="badge">Dados desatualizados</span>}
+        <button onClick={() => setMuted(!muted)}>{muted ? '🔕 Som desligado' : '🔔 Som'}</button>
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
         </button>
@@ -54,16 +58,7 @@ export default function App() {
       {snapshot && (
         <main className="grid">
           <SourceCard title="Wootdesk" state={snapshot.wootdesk}>
-            {(d) => (
-              <>
-                <div className="stats">
-                  <Stat label="Abertas" value={d.open} />
-                  <Stat label="Sem atribuição" value={d.unassigned} />
-                  <Stat label="1ª resposta" value={minutes(d.firstResponseAvgSec)} />
-                </div>
-                <List rows={d.byAgent.map((a) => ({ key: a.name, value: a.open }))} />
-              </>
-            )}
+            {(d) => <WootdeskPanel data={d} />}
           </SourceCard>
           <SourceCard title="Bom Controle" state={snapshot.bomcontrole}>
             {(d) => (
@@ -81,7 +76,7 @@ export default function App() {
               <>
                 <div className="stats">
                   <Stat label="Chamadas ativas" value={d.activeCalls} />
-                  <Stat label="Perdidas hoje" value={d.missedToday ?? "—"} />
+                  <Stat label="Perdidas hoje" value={d.missedToday ?? '—'} />
                   <Stat label="Na fila" value={d.queueWaiting} />
                 </div>
                 <List rows={d.agents.map((a) => ({ key: a.name, value: a.status }))} />

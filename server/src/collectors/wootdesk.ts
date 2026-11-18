@@ -80,7 +80,7 @@ export function createWootdeskCollector(
         for (const c of list.data.payload) {
           const assignee = c.meta.assignee?.name ?? null;
           if (assignee) perAgent.set(assignee, (perAgent.get(assignee) ?? 0) + 1);
-          const waiting = c.waiting_since ?? null;
+          const waiting = c.waiting_since ? c.waiting_since : null; // 0 = nobody waiting
           const state = classifyConversation(waiting, at, cfg.sla);
           if (waiting === null || state === 'ok' || state === 'waiting_customer') continue;
           const ref: ConvRef = {

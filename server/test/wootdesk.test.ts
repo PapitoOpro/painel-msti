@@ -135,4 +135,13 @@ describe('wootdesk collector', () => {
     const second = await c.collect();
     expect(second.statusEvents[0]).toMatchObject({ name: 'Rildo', from: 'online', to: 'offline' });
   });
+
+  it('waiting_since_zero_means_nobody_waiting_not_1970', async () => {
+    const zero = { data: { meta: {}, payload: [{ id: 7, waiting_since: 0, meta: { assignee: { name: 'Rildo' }, sender: { name: 'Cliente' } } }] } };
+    const { fetchFn } = router({ list: json(zero) });
+    const { sla } = await createWootdeskCollector(cfg, fetchFn, NOW).collect();
+    expect(sla.overdue).toEqual([]);
+    expect(sla.near).toEqual([]);
+    expect(sla.outsideHours.count).toBe(0);
+  });
 });
