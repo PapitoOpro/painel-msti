@@ -1,7 +1,9 @@
 { "data": { "meta": {}, "payload": [
-  { "id": 101, "waiting_since": 1795007100, "meta": { "assignee": { "name": "Rildo" }, "sender": { "name": "Cliente A", "phone_number": "+5511999990001" } } },
+  { "id": 101, "waiting_since": 1795007100, "meta": { "assignee": { "name": "Rildo" }, "sender": { "name": "Cliente A", "phone_number": "+5511999990001", "identifier": "5511999990001@s.whatsapp.net" } } },
   { "id": 102, "waiting_since": 1795007520, "meta": { "assignee": { "name": "Thiago" }, "sender": { "name": "Cliente B", "phone_number": "+5511999990002" } } },
   { "id": 103, "waiting_since": 1795007940, "meta": { "assignee": null, "sender": { "name": "Cliente C" } } },
   { "id": 104, "waiting_since": null, "meta": { "assignee": { "name": "Rildo" }, "sender": { "name": "Cliente D" } } },
-  { "id": 105, "waiting_since": 1794783600, "meta": { "assignee": null, "sender": { "name": "Cliente E" } } }
+  { "id": 105, "waiting_since": 1794783600, "meta": { "assignee": null, "sender": { "name": "Cliente E" } } },
+  { "id": 106, "waiting_since": 1795007100, "meta": { "assignee": null, "sender": { "name": "Grupo Tecnico", "identifier": "120363000000@g.us" } } },
+  { "id": 107, "waiting_since": 1794747600, "meta": { "assignee": { "name": "Thiago" }, "sender": { "name": "Cliente G" } } }
 ] } }

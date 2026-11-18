@@ -55,6 +55,26 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
         <ConversationRow key={c.id} conv={c} />
       ))}
 
+      {sla.backlog.length > 0 && (
+        <section className="backlog">
+          <h3>Fila antiga · {sla.backlog.length}</h3>
+          <p className="muted">Aguardando resposta há mais de 1 dia útil.</p>
+          {sla.backlog.map((c) => (
+            <ConversationRow key={c.id} conv={c} />
+          ))}
+        </section>
+      )}
+
+      {sla.groups.length > 0 && (
+        <section className="backlog">
+          <h3>Grupos · {sla.groups.length}</h3>
+          <p className="muted">Conversas de grupo, sem atendente fixo. Não contam para o prazo.</p>
+          {sla.groups.map((c) => (
+            <ConversationRow key={c.id} conv={c} />
+          ))}
+        </section>
+      )}
+
       {sla.outsideHours.count > 0 && (
         <section className="outside">
           <h3>Fora do horário</h3>

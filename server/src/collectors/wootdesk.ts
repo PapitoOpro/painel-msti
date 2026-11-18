@@ -16,7 +16,10 @@ const listSchema = z.object({
         waiting_since: z.number().nullable().optional(),
         meta: z.object({
           assignee: z.object({ name: z.string() }).nullable().optional(),
-          sender: z.object({ name: z.string().nullable().optional() }).nullable().optional(),
+          sender: z
+            .object({ name: z.string().nullable().optional(), identifier: z.string().nullable().optional() })
+            .nullable()
+            .optional(),
         }),
       }),
     ),
@@ -24,6 +27,8 @@ const listSchema = z.object({
 });
 
 const MAX_PAGES = 20;
+const BACKLOG_AFTER_MIN = 9 * 60; // one business day (09:00-18:00)
+const isGroup = (identifier: string | null | undefined): boolean => Boolean(identifier?.endsWith('@g.us'));
 const SP_OFFSET_MS = 3 * 3_600_000; // America/Sao_Paulo (UTC-3, sem horario de verao)
 
 function startOfTodaySaoPaulo(now: Date): number {
@@ -72,6 +77,8 @@ export function createWootdeskCollector(
       const perAgent = new Map<string, number>();
       const overdue: ConvRef[] = [];
       const near: ConvRef[] = [];
+      const backlog: ConvRef[] = [];
+      const groups: ConvRef[] = [];
       const outside: (ConvRef & { at: number })[] = [];
 
       for (let page = 1; page <= MAX_PAGES; page++) {
@@ -81,15 +88,16 @@ export function createWootdeskCollector(
           const assignee = c.meta.assignee?.name ?? null;
           if (assignee) perAgent.set(assignee, (perAgent.get(assignee) ?? 0) + 1);
           const waiting = c.waiting_since ? c.waiting_since : null; // 0 = nobody waiting
+          const waitingMin = waiting === null ? 0 : Math.round(businessMinutesBetween(new Date(waiting * 1000), at, cfg.sla.holidays));
+          const ref: ConvRef = { id: c.id, contact: c.meta.sender?.name ?? null, assignee, waitingMin };
+          if (isGroup(c.meta.sender?.identifier)) {
+            groups.push(ref);
+            continue;
+          }
           const state = classifyConversation(waiting, at, cfg.sla);
           if (waiting === null || state === 'ok' || state === 'waiting_customer') continue;
-          const ref: ConvRef = {
-            id: c.id,
-            contact: c.meta.sender?.name ?? null,
-            assignee,
-            waitingMin: Math.round(businessMinutesBetween(new Date(waiting * 1000), at, cfg.sla.holidays)),
-          };
-          if (state === 'overdue') overdue.push(ref);
+          if (state === 'overdue' && waitingMin > BACKLOG_AFTER_MIN) backlog.push(ref);
+          else if (state === 'overdue') overdue.push(ref);
           else if (state === 'near') near.push(ref);
           else outside.push({ ...ref, at: waiting });
         }
@@ -109,6 +117,8 @@ export function createWootdeskCollector(
           limitMin: cfg.sla.limitMin,
           overdue: overdue.sort(byWait),
           near: near.sort(byWait),
+          backlog: backlog.sort(byWait),
+          groups: groups.sort(byWait),
           outsideHours: {
             count: outside.length,
             oldestAt: outside[0] ? new Date(outside[0].at * 1000).toISOString() : null,

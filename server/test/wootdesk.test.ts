@@ -88,15 +88,26 @@ describe('wootdesk collector', () => {
     expect(data.agentsStatus).toContainEqual({ name: 'Gabriela', status: 'offline' });
   });
 
-  it('sla_classifies_conversations_with_business_hours', async () => {
+  it('sla_splits_recent_overdue_from_old_backlog_and_keeps_groups_out', async () => {
     const { fetchFn } = router({ list: json(fx('conversations_sla')) });
     const { sla } = await createWootdeskCollector(cfg, fetchFn, NOW).collect();
     expect(sla.limitMin).toBe(10);
-    expect(sla.overdue.map((c) => c.id)).toEqual([105, 101]); // 105: Sunday night, unanswered until Wed 10:20
-    expect(sla.overdue[0]).toMatchObject({ contact: 'Cliente E', assignee: null, waitingMin: 1160 });
-    expect(sla.overdue[1]).toMatchObject({ contact: 'Cliente A', assignee: 'Rildo', waitingMin: 15 });
+    expect(sla.overdue.map((c) => c.id)).toEqual([101]);
+    expect(sla.overdue[0]).toMatchObject({ contact: 'Cliente A', assignee: 'Rildo', waitingMin: 15 });
     expect(sla.near.map((c) => c.id)).toEqual([102]);
+    // waiting more than one business day (540 min) goes to the old backlog, not the "overdue" banner
+    expect(sla.backlog.map((c) => c.id)).toEqual([105, 107]);
+    expect(sla.backlog[0]).toMatchObject({ waitingMin: 1160 });
     expect(sla.outsideHours.count).toBe(0);
+  });
+
+  it('whatsapp_group_conversations_never_count_as_overdue_or_backlog', async () => {
+    const { fetchFn } = router({ list: json(fx('conversations_sla')) });
+    const { sla } = await createWootdeskCollector(cfg, fetchFn, NOW).collect();
+    const slaIds = [...sla.overdue, ...sla.near, ...sla.backlog, ...sla.outsideHours.conversations].map((c) => c.id);
+    expect(slaIds).not.toContain(106);
+    expect(sla.groups.map((c) => c.id)).toEqual([106]);
+    expect(sla.groups[0]).toMatchObject({ contact: 'Grupo Tecnico', assignee: null });
   });
 
   it('sunday_message_is_outside_hours_until_monday_09_00', async () => {

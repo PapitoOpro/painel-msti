@@ -25,6 +25,8 @@ const base: WootdeskData = {
     limitMin: 10,
     overdue: [{ id: 101, contact: 'Cliente A', assignee: 'Rildo', waitingMin: 15 }],
     near: [{ id: 102, contact: 'Cliente B', assignee: 'Thiago', waitingMin: 8 }],
+    backlog: [{ id: 201, contact: 'Cliente X', assignee: 'Thiago', waitingMin: 2000 }],
+    groups: [{ id: 301, contact: 'Grupo Tecnico', assignee: null, waitingMin: 3 }],
     outsideHours: { count: 3, oldestAt: '2026-11-15T23:00:00.000Z', conversations: [{ id: 105, contact: 'Cliente E', assignee: null, waitingMin: 0 }] },
   },
 };
@@ -56,6 +58,23 @@ describe('WootdeskPanel', () => {
     render(<WootdeskPanel data={data} now={() => now} />);
     expect(screen.getByText(/Rildo ficou OFFLINE/i)).toBeTruthy();
     expect(screen.queryByText(/Thiago voltou ONLINE/i)).toBeNull();
+  });
+
+  it('backlog_is_listed_separately_and_does_not_inflate_the_overdue_banner', () => {
+    render(<WootdeskPanel data={base} />);
+    expect(screen.getByText(/1 fora do prazo/i)).toBeTruthy();
+    expect(screen.getByText(/Fila antiga · 1/i)).toBeTruthy();
+  });
+
+  it('groups_block_shows_shared_group_conversations', () => {
+    render(<WootdeskPanel data={base} />);
+    expect(screen.getByText(/Grupos · 1/i)).toBeTruthy();
+  });
+
+  it('no_backlog_or_groups_blocks_when_empty', () => {
+    render(<WootdeskPanel data={{ ...base, sla: { ...base.sla, backlog: [], groups: [] } }} />);
+    expect(screen.queryByText(/Fila antiga/i)).toBeNull();
+    expect(screen.queryByText(/Grupos ·/i)).toBeNull();
   });
 
   it('no_outside_hours_block_content_when_zero', () => {

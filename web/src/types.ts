@@ -27,6 +27,10 @@ export interface WootdeskSla {
   limitMin: number;
   overdue: ConvRef[];
   near: ConvRef[];
+  /** Waiting longer than one business day: old queue, kept out of the overdue banner. */
+  backlog: ConvRef[];
+  /** WhatsApp groups: shared on purpose without an assignee, never counted against the deadline. */
+  groups: ConvRef[];
   outsideHours: { count: number; oldestAt: string | null; conversations: ConvRef[] };
 }
 
