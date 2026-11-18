@@ -36,15 +36,49 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
 
   return (
     <>
+      {/* Team first: who is available, recent status changes, and the open count per agent */}
+      <h3 className="first">
+        Online · {online.length} de {data.agentsStatus.length}
+      </h3>
+      <div className="chips">
+        {online.map((a) => (
+          <span key={a.name} className={`chip chip--${a.status}`}>
+            {a.name}
+            {a.status === 'busy' && <small> ocupado</small>}
+          </span>
+        ))}
+      </div>
+      {offline.length > 0 && (
+        <>
+          <h3>Offline · {offline.length}</h3>
+          <div className="chips">
+            {offline.map((a) => (
+              <span key={a.name} className="chip chip--offline">
+                {a.name}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+
+      {recent.map((e) => (
+        <EventLine key={`${e.name}-${e.ts}`} e={e} />
+      ))}
+
+      <ul className="list">
+        {data.byAgent.map((a) => (
+          <li key={a.name}>
+            <span>{a.name}</span>
+            <b>{a.open}</b>
+          </li>
+        ))}
+      </ul>
+
       <div className="stats">
         <Stat label="Abertas" value={data.open} />
         <Stat label="Sem atribuição" value={data.unassigned} />
         <Stat label="1ª resposta hoje" value={minutes(data.firstResponseAvgSec)} />
       </div>
-
-      {recent.map((e) => (
-        <EventLine key={`${e.name}-${e.ts}`} e={e} />
-      ))}
 
       <div className={`banner ${sla.overdue.length ? 'banner--bad' : 'banner--ok'}`}>
         {sla.overdue.length ? `${sla.overdue.length} fora do prazo` : 'Tudo no prazo'}
@@ -92,39 +126,6 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
           ))}
         </section>
       )}
-
-      <h3>
-        Online · {online.length} de {data.agentsStatus.length}
-      </h3>
-      <div className="chips">
-        {online.map((a) => (
-          <span key={a.name} className={`chip chip--${a.status}`}>
-            {a.name}
-            {a.status === 'busy' && <small> ocupado</small>}
-          </span>
-        ))}
-      </div>
-      {offline.length > 0 && (
-        <>
-          <h3>Offline · {offline.length}</h3>
-          <div className="chips">
-            {offline.map((a) => (
-              <span key={a.name} className="chip chip--offline">
-                {a.name}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-
-      <ul className="list">
-        {data.byAgent.map((a) => (
-          <li key={a.name}>
-            <span>{a.name}</span>
-            <b>{a.open}</b>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
