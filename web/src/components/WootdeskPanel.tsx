@@ -1,4 +1,5 @@
 import type { AgentStatus, StatusEvent, WootdeskData } from '../types';
+import { AssigneeGroup, groupByAssignee } from './AssigneeGroup';
 import { ConversationRow } from './ConversationRow';
 
 const RECENT_EVENT_MS = 5 * 60_000;
@@ -51,8 +52,8 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
         <small> · limite {sla.limitMin} min</small>
       </div>
 
-      {[...sla.overdue, ...sla.near].map((c) => (
-        <ConversationRow key={c.id} conv={c} />
+      {groupByAssignee(sla.overdue, sla.near).map((g) => (
+        <AssigneeGroup key={g.assignee ?? '(sem atendente)'} group={g} />
       ))}
 
       {sla.backlog.length > 0 && (

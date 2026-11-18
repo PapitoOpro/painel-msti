@@ -71,3 +71,16 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .chip--offline { border-style: dashed; color: var(--muted); }
 .chip small { color: var(--muted); }
 .muted { color: var(--muted); }
+
+.agroup { margin: 8px 0; border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; }
+.agroup--bad { border-left-color: #ff6b6b; }
+.agroup--warn { border-left-color: #ffb84d; }
+.agroup--nobody { background: rgba(255, 107, 107, 0.08); }
+.agroup__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; text-align: left; padding: 10px 12px; font-size: 1.05rem; }
+.agroup__chev { color: var(--muted); margin-right: 8px; font-style: normal; }
+.agroup__tags { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.agroup__tags small { color: var(--muted); }
+.agroup__body { padding: 0 10px 10px; }
+.tag { border-radius: 999px; padding: 1px 10px; font-size: 0.85rem; }
+.tag--bad { background: rgba(255, 107, 107, 0.2); color: #ff8f93; }
+.tag--warn { background: rgba(255, 184, 77, 0.2); color: #ffb84d; }

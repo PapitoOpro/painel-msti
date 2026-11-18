@@ -60,6 +60,36 @@ describe('WootdeskPanel', () => {
     expect(screen.queryByText(/Thiago voltou ONLINE/i)).toBeNull();
   });
 
+  it('overdue_conversations_are_grouped_by_assignee_with_counts_and_unassigned_first', () => {
+    const data = {
+      ...base,
+      sla: {
+        ...base.sla,
+        overdue: [
+          { id: 101, contact: 'Cliente A', assignee: 'Rildo', waitingMin: 40 },
+          { id: 103, contact: 'Cliente C', assignee: 'Rildo', waitingMin: 15 },
+          { id: 104, contact: 'Cliente D', assignee: 'Thiago', waitingMin: 90 },
+          { id: 105, contact: 'Cliente E', assignee: null, waitingMin: 12 },
+        ],
+        near: [{ id: 102, contact: 'Cliente B', assignee: 'Rildo', waitingMin: 8 }],
+      },
+    };
+    render(<WootdeskPanel data={data} />);
+    const headers = screen.getAllByRole('button', { name: /^grupo /i }).map((b) => b.textContent ?? '');
+    expect(headers[0]).toMatch(/Sem atendente/);
+    expect(headers[1]).toMatch(/Thiago/); // worst wait among assigned (90 min)
+    expect(headers[2]).toMatch(/Rildo/);
+    expect(headers[2]).toMatch(/2 fora/);
+    expect(headers[2]).toMatch(/1 perto/);
+    expect(headers[2]).toMatch(/40 min/);
+    // conversations stay hidden until the group is opened
+    expect(screen.queryByRole('button', { name: /conversa 101/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /grupo Rildo/i }));
+    expect(screen.getByRole('button', { name: /conversa 101/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /conversa 102/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /conversa 104/i })).toBeNull();
+  });
+
   it('backlog_is_listed_separately_and_does_not_inflate_the_overdue_banner', () => {
     render(<WootdeskPanel data={base} />);
     expect(screen.getByText(/1 fora do prazo/i)).toBeTruthy();
