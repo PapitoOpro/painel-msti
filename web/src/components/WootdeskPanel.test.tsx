@@ -90,6 +90,18 @@ describe('WootdeskPanel', () => {
     expect(screen.queryByRole('button', { name: /Cliente D/i })).toBeNull();
   });
 
+  it('team_status_block_comes_first_before_numbers_and_queue', () => {
+    render(<WootdeskPanel data={base} />);
+    const team = screen.getByText(/Online · 2 de 3/i);
+    const stats = screen.getByText('Abertas');
+    const banner = screen.getByText(/1 fora do prazo/i);
+    const before = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(team, stats)).toBe(true);
+    expect(before(team, banner)).toBe(true);
+    // the per-agent open count list belongs to the team block, also above the numbers
+    expect(before(screen.getByText('Rildo', { selector: 'li span' }), stats)).toBe(true);
+  });
+
   it('backlog_is_listed_separately_and_does_not_inflate_the_overdue_banner', () => {
     render(<WootdeskPanel data={base} />);
     expect(screen.getByText(/1 fora do prazo/i)).toBeTruthy();

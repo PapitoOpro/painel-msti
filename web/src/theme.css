@@ -84,3 +84,4 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .tag { border-radius: 999px; padding: 1px 10px; font-size: 0.85rem; }
 .tag--bad { background: rgba(255, 107, 107, 0.2); color: #ff8f93; }
 .tag--warn { background: rgba(255, 184, 77, 0.2); color: #ffb84d; }
+.first { margin-top: 0; }
