@@ -20,5 +20,7 @@ Token: `POST /connect/token` (client_credentials), escopo `xapi`, validade ~60 m
 | Chamadas ativas | `GET /xapi/v1/ActiveCalls?$select=Id,Status,Callee` | `Status == 'Talking'` |
 | Na fila | idem + `Queues?$select=Number` | chamadas não 'Talking' com `Callee` = nº de fila. **Heurística não validada com fila real**: conferir com chamada em espera. |
 | Agentes | `GET /xapi/v1/Users?$select=DisplayName,IsRegistered,CurrentProfileName,Enabled` | **Nunca pedir a entidade completa**: traz VMPIN e senhas de ramal. |
-| Perdidas hoje | `CallHistoryView`, relatórios | **403** com a função atual (admin). Card mostra "—". Perguntar à Telepol. |
+| Perdidas hoje | `ReportQueuePerformanceOverview/Pbx.GetQueuePerformanceOverviewData(periodFrom,periodTo,queueDns='',waitInterval='0:00:00')` | Recebidas - atendidas por fila (totais da fila se repetem por agente: usar max). Só filas em `THREECX_COUNTED_QUEUES` (padrão 8000). Exige a função `system_owners` + `Reports` (com `system_admins` dá 403). Validado 2026-11-18: 5 perdidas na Fila Diurno. |
 | Push (Call Control API) | não testado | polling de 30s por enquanto |
+
+Atenção: só um token ativo por vez. Qualquer outro uso do mesmo client (sonda, outra ferramenta) derruba o token do painel.

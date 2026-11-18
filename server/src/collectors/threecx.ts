@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import type { Config } from '../config.js';
+import { logger } from '../logger.js';
 import type { Collector, ThreeCxData } from '../types.js';
 
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
 const tokenSchema = z.object({ access_token: z.string(), expires_in: z.number() });
 const activeCallsSchema = z.object({ value: z.array(z.object({ Status: z.string(), Callee: z.string().nullable().optional() })) });
-const queuesSchema = z.object({ value: z.array(z.object({ Number: z.string() })) });
+const queuePerfSchema = z.object({
+  value: z.array(z.object({ QueueDn: z.string(), QueueReceivedCount: z.number(), QueueAnsweredCount: z.number() })),
+});
 const usersSchema = z.object({
   value: z.array(
     z.object({
@@ -20,7 +23,13 @@ const usersSchema = z.object({
 
 // Never request the full Users entity: it carries VMPIN and extension passwords.
 const ACTIVE_CALLS = '/xapi/v1/ActiveCalls?$select=Id,Status,Callee';
-const QUEUES = '/xapi/v1/Queues?$select=Number';
+const SP_OFFSET_MS = 3 * 3_600_000; // America/Sao_Paulo, no DST
+const iso = (ms: number): string => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
+
+function startOfTodaySaoPaulo(nowMs: number): number {
+  const local = nowMs - SP_OFFSET_MS;
+  return local - (local % 86_400_000) + SP_OFFSET_MS;
+}
 const USERS = '/xapi/v1/Users?$select=DisplayName,IsRegistered,CurrentProfileName,Enabled';
 
 export function createThreeCxCollector(
@@ -58,21 +67,41 @@ export function createThreeCxCollector(
     throw new Error(`threecx http 401 ${label}`);
   }
 
+  /** Received minus answered today, only for the counted queues. null when the report is unavailable. */
+  async function missedToday(counted: Set<string>): Promise<number | null> {
+    const to = now();
+    const path =
+      `/xapi/v1/ReportQueuePerformanceOverview/Pbx.GetQueuePerformanceOverviewData(periodFrom=${iso(startOfTodaySaoPaulo(to))},` +
+      `periodTo=${iso(to)},queueDns='',waitInterval='0:00:00')`;
+    try {
+      const report = await get(path, queuePerfSchema);
+      const perQueue = new Map<string, { received: number; answered: number }>();
+      for (const r of report.value) {
+        // queue totals repeat on every agent row: take the max, never the sum
+        const e = perQueue.get(r.QueueDn) ?? { received: 0, answered: 0 };
+        perQueue.set(r.QueueDn, { received: Math.max(e.received, r.QueueReceivedCount), answered: Math.max(e.answered, r.QueueAnsweredCount) });
+      }
+      let missed = 0;
+      for (const [dn, e] of perQueue) if (counted.has(dn)) missed += Math.max(0, e.received - e.answered);
+      return missed;
+    } catch (err) {
+      logger.warn({ source: 'threecx', error: err instanceof Error ? err.message : String(err) }, 'missed-calls report unavailable');
+      return null;
+    }
+  }
+
   return {
     id: 'threecx',
     async collect(): Promise<ThreeCxData> {
       const calls = await get(ACTIVE_CALLS, activeCallsSchema);
-      const queues = await get(QUEUES, queuesSchema);
       const users = await get(USERS, usersSchema);
-
-      const queueNumbers = new Set(queues.value.map((q) => q.Number));
+      const counted = new Set(cfg.threecx.countedQueues);
       const talking = calls.value.filter((c) => c.Status === 'Talking');
-      const waiting = calls.value.filter((c) => c.Status !== 'Talking' && c.Callee && queueNumbers.has(c.Callee));
+      const waiting = calls.value.filter((c) => c.Status !== 'Talking' && c.Callee && counted.has(c.Callee));
 
       return {
         activeCalls: talking.length,
-        // Call history/reports return 403 for this API client (edition/permission); revisit with Telepol.
-        missedToday: null,
+        missedToday: await missedToday(counted),
         queueWaiting: waiting.length,
         agents: users.value
           .filter((u) => u.Enabled && u.IsRegistered)

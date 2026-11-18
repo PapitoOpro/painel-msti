@@ -4,11 +4,11 @@ import { createThreeCxCollector } from '../src/collectors/threecx.js';
 import type { Config } from '../src/config.js';
 
 const fx = (n: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/threecx_${n}.json`, import.meta.url), 'utf8'));
-const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec' } } as Config;
+const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientSecret: 'sec', countedQueues: ['8000'] } } as Config;
 const json = (b: unknown, status = 200): Response =>
   new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
 
-function setup(opts: { apiStatuses?: number[] } = {}) {
+function setup(opts: { apiStatuses?: number[]; report?: Response } = {}) {
   const urls: string[] = [];
   let tokens = 0;
   const statuses = [...(opts.apiStatuses ?? [])];
@@ -18,6 +18,7 @@ function setup(opts: { apiStatuses?: number[] } = {}) {
     if (url.endsWith('/connect/token')) return json({ access_token: `t${++tokens}`, expires_in: 3600 });
     const forced = statuses.shift();
     if (forced && forced !== 200) return json({}, forced);
+    if (url.includes('ReportQueuePerformanceOverview')) return opts.report ?? json(fx('queueperf'));
     if (url.includes('/ActiveCalls')) return json(fx('activecalls'));
     if (url.includes('/Queues')) return json(fx('queues'));
     if (url.includes('/Users')) return json(fx('users'));
@@ -32,8 +33,8 @@ describe('threecx collector', () => {
     const data = await createThreeCxCollector(cfg, fetchFn).collect();
     expect(data).toEqual({
       activeCalls: 2,
-      missedToday: null,
-      queueWaiting: 2,
+      missedToday: 5,
+      queueWaiting: 1,
       agents: [
         { name: 'Ana', status: 'Available' },
         { name: 'Beto', status: 'Away' },
@@ -86,5 +87,36 @@ describe('threecx collector', () => {
   it('throws_on_persistent_401', async () => {
     const { fetchFn } = setup({ apiStatuses: [401, 401, 401, 401, 401, 401] });
     await expect(createThreeCxCollector(cfg, fetchFn).collect()).rejects.toThrow(/401/);
+  });
+
+  it('missed_today_counts_only_the_configured_queues_received_minus_answered', async () => {
+    const { fetchFn } = setup();
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.missedToday).toBe(5); // Fila Diurno: 53 received - 48 answered; the night queue is ignored
+    const both = { ...cfg, threecx: { ...cfg.threecx, countedQueues: ['8000', '8003'] } } as Config;
+    expect((await createThreeCxCollector(both, setup().fetchFn).collect()).missedToday).toBe(14);
+  });
+
+  it('report_covers_today_in_sao_paulo_time', async () => {
+    const { fetchFn, urls } = setup();
+    const now = Date.parse('2026-11-18T13:20:00Z'); // Wed 10:20 Sao Paulo
+    await createThreeCxCollector(cfg, fetchFn, () => now).collect();
+    const url = urls.find((u) => u.includes('ReportQueuePerformanceOverview'))!;
+    expect(url).toContain('periodFrom=2026-11-18T03:00:00Z');
+    expect(url).toContain('periodTo=2026-11-18T13:20:00Z');
+  });
+
+  it('report_failure_keeps_the_rest_of_the_card_and_shows_missed_as_null', async () => {
+    const { fetchFn } = setup({ report: json({}, 403) });
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.missedToday).toBeNull();
+    expect(data.activeCalls).toBe(2);
+    expect(data.agents).toHaveLength(2);
+  });
+
+  it('missed_is_never_negative', async () => {
+    const odd = { value: [{ QueueDn: '8000', QueueDisplayName: 'x', ExtensionDn: '1', ExtensionDisplayName: 'y', QueueReceivedCount: 3, ExtensionAnsweredCount: 1, ExtensionDroppedCount: 0, TalkTime: '0', QueueAnsweredCount: 9, SortOrder: 1 }] };
+    const { fetchFn } = setup({ report: json(odd) });
+    expect((await createThreeCxCollector(cfg, fetchFn).collect()).missedToday).toBe(0);
   });
 });

@@ -40,6 +40,11 @@ describe('loadConfig', () => {
     expect(cfg.ignoreAgents).toEqual(['Agente TV', 'Robo']);
   });
 
+  it('threecx_counted_queues_default_to_the_day_queue_and_can_be_listed', () => {
+    expect(loadConfig(full).threecx.countedQueues).toEqual(['8000']);
+    expect(loadConfig({ ...full, THREECX_COUNTED_QUEUES: '8000, 8003' }).threecx.countedQueues).toEqual(['8000', '8003']);
+  });
+
   it('rejects_malformed_holiday_dates', () => {
     expect(() => loadConfig({ ...full, HOLIDAYS: '25/12/2026' })).toThrow(/HOLIDAYS/);
   });

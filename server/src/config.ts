@@ -11,6 +11,10 @@ const envSchema = z.object({
   THREECX_URL: z.string().url(),
   THREECX_CLIENT_ID: z.string().min(1),
   THREECX_CLIENT_SECRET: z.string().min(1),
+  THREECX_COUNTED_QUEUES: z
+    .string()
+    .default('8000')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
   ALLOWED_EMAILS: z
     .string()
     .min(1)
@@ -45,7 +49,7 @@ export interface Config {
   port: number;
   pollIntervalMs: number;
   wootdesk: { url: string; accountId: string; token: string };
-  threecx: { url: string; clientId: string; clientSecret: string };
+  threecx: { url: string; clientId: string; clientSecret: string; countedQueues: string[] };
   allowedEmails: string[];
   sla: { limitMin: number; holidays: string[] };
   ignoreAgents: string[];
@@ -64,7 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: e.PORT,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     wootdesk: { url: e.WOOTDESK_URL, accountId: e.WOOTDESK_ACCOUNT_ID, token: e.WOOTDESK_TOKEN },
-    threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET },
+    threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET, countedQueues: e.THREECX_COUNTED_QUEUES },
     allowedEmails: e.ALLOWED_EMAILS,
     sla: { limitMin: e.SLA_LIMIT_MIN, holidays: e.HOLIDAYS },
     ignoreAgents: e.IGNORE_AGENTS,

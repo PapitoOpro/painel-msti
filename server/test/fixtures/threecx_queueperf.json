@@ -1,0 +1,40 @@
+{
+ "value": [
+  {
+   "QueueDn": "8000",
+   "QueueDisplayName": "Fila Diurno",
+   "ExtensionDn": "101",
+   "ExtensionDisplayName": "Agente 101",
+   "QueueReceivedCount": 53,
+   "ExtensionAnsweredCount": 20,
+   "ExtensionDroppedCount": 1,
+   "TalkTime": "00:10:00",
+   "QueueAnsweredCount": 48,
+   "SortOrder": 1
+  },
+  {
+   "QueueDn": "8000",
+   "QueueDisplayName": "Fila Diurno",
+   "ExtensionDn": "102",
+   "ExtensionDisplayName": "Agente 102",
+   "QueueReceivedCount": 53,
+   "ExtensionAnsweredCount": 20,
+   "ExtensionDroppedCount": 1,
+   "TalkTime": "00:10:00",
+   "QueueAnsweredCount": 48,
+   "SortOrder": 1
+  },
+  {
+   "QueueDn": "8003",
+   "QueueDisplayName": "Fila Plantao",
+   "ExtensionDn": "201",
+   "ExtensionDisplayName": "Plantao 201",
+   "QueueReceivedCount": 10,
+   "ExtensionAnsweredCount": 1,
+   "ExtensionDroppedCount": 0,
+   "TalkTime": "00:01:00",
+   "QueueAnsweredCount": 1,
+   "SortOrder": 2
+  }
+ ]
+}
