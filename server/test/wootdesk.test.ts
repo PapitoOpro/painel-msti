@@ -166,4 +166,13 @@ describe('wootdesk collector', () => {
     expect(sla.overdue.map((c) => c.contact)).toEqual([null, null]);
     expect(JSON.stringify(sla)).not.toMatch(/99999-0001|5511999990002/);
   });
+
+  it('unassigned_non_group_conversation_counts_against_the_deadline', async () => {
+    // customer wrote at 10:05, nobody took it (limbo): must show as overdue, with no assignee
+    const limbo = { data: { meta: {}, payload: [{ id: 9, waiting_since: 1795007100, meta: { assignee: null, sender: { name: 'Cliente Z', identifier: '5511988887777@s.whatsapp.net' } } }] } };
+    const { fetchFn } = router({ list: json(limbo) });
+    const { sla } = await createWootdeskCollector(cfg, fetchFn, NOW).collect();
+    expect(sla.overdue).toEqual([{ id: 9, contact: 'Cliente Z', assignee: null, waitingMin: 15 }]);
+    expect(sla.groups).toEqual([]);
+  });
 });
