@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessMinutesBetween } from '../businessHours.js';
 import type { Config } from '../config.js';
+import { safeName } from '../privacy.js';
 import { classifyConversation } from '../sla.js';
 import { StatusTracker } from '../statusTracker.js';
 import type { AgentStatus, Collector, ConvRef, WootdeskData } from '../types.js';
@@ -89,7 +90,7 @@ export function createWootdeskCollector(
           if (assignee) perAgent.set(assignee, (perAgent.get(assignee) ?? 0) + 1);
           const waiting = c.waiting_since ? c.waiting_since : null; // 0 = nobody waiting
           const waitingMin = waiting === null ? 0 : Math.round(businessMinutesBetween(new Date(waiting * 1000), at, cfg.sla.holidays));
-          const ref: ConvRef = { id: c.id, contact: c.meta.sender?.name ?? null, assignee, waitingMin };
+          const ref: ConvRef = { id: c.id, contact: safeName(c.meta.sender?.name), assignee, waitingMin };
           if (isGroup(c.meta.sender?.identifier)) {
             groups.push(ref);
             continue;

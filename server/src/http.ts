@@ -70,7 +70,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
-  app.addHook('onClose', async () => {
+  // preClose (not onClose): open SSE sockets would otherwise keep close() waiting forever.
+  app.addHook('preClose', async () => {
     for (const res of streams) res.end();
   });
 

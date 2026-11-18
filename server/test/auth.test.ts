@@ -74,9 +74,48 @@ describe('auth', () => {
     const code = sent[0]!.code;
     const wrong = code === '000000' ? '111111' : '000000';
     for (let i = 0; i < 5; i++) expect((await verify(EMAIL, wrong)).statusCode).toBe(401);
-    expect((await verify(EMAIL, code)).statusCode).toBe(429);
+    expect((await verify(EMAIL, code)).statusCode).toBe(401); // blocked, but answers like a wrong code (no e-mail enumeration)
     clock += 15 * 60_000 + 1;
     await request(EMAIL);
     expect((await verify(EMAIL, sent[1]!.code)).statusCode).toBe(204);
+  });
+
+  it('known_email_response_does_not_wait_for_mail_delivery', async () => {
+    const hang = Fastify();
+    registerAuth(hang, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer: { sendCode: () => new Promise(() => {}) }, now: () => clock, secureCookie: false });
+    await hang.ready();
+    const res = await Promise.race([
+      hang.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } }),
+      new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 500)),
+    ]);
+    expect(res).not.toBe('timeout');
+    expect((res as { statusCode: number }).statusCode).toBe(204);
+    await hang.close();
+  });
+
+  it('random_unknown_emails_hit_the_ip_limit_and_do_not_grow_memory', async () => {
+    const guarded = Fastify();
+    const handle = registerAuth(guarded, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
+    await guarded.ready();
+    const codes: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      const r = await guarded.inject({ method: 'POST', url: '/auth/request', payload: { email: `x${i}@mstiautomacao.com.br` } });
+      codes.push(r.statusCode);
+    }
+    expect(codes.filter((c) => c === 429).length).toBeGreaterThan(70);
+    expect(handle.stats().buckets).toBeLessThanOrEqual(2);
+    await guarded.close();
+  });
+
+  it('expired_buckets_are_swept', async () => {
+    const swept = Fastify();
+    const handle = registerAuth(swept, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
+    await swept.ready();
+    await swept.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
+    expect(handle.stats().buckets).toBeGreaterThan(0);
+    clock += 16 * 60_000;
+    await swept.inject({ method: 'POST', url: '/auth/request', payload: { email: 'other@mstiautomacao.com.br' } });
+    expect(handle.stats().buckets).toBeLessThanOrEqual(1);
+    await swept.close();
   });
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Config } from '../config.js';
+import { safeName } from '../privacy.js';
 import type { ChatMessage } from '../types.js';
 
 const MAX_MESSAGES = 6;
@@ -36,7 +37,7 @@ export function createMessagesFetcher(cfg: Config, fetchFn: typeof fetch = fetch
       .slice(-MAX_MESSAGES)
       .map((m) => ({
         out: m.message_type === 1,
-        who: m.sender?.name ?? (m.message_type === 1 ? 'Atendimento' : 'Cliente'),
+        who: safeName(m.sender?.name) ?? (m.message_type === 1 ? 'Atendimento' : 'Cliente'),
         ts: m.created_at * 1000,
         text: (m.content ?? (m.attachments && m.attachments.length > 0 ? '[anexo]' : '')).slice(0, MAX_TEXT),
       }));

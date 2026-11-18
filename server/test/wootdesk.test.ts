@@ -155,4 +155,15 @@ describe('wootdesk collector', () => {
     expect(sla.near).toEqual([]);
     expect(sla.outsideHours.count).toBe(0);
   });
+
+  it('contact_name_that_is_a_phone_number_is_hidden', async () => {
+    const list = { data: { meta: {}, payload: [
+      { id: 8, waiting_since: 1795007100, meta: { assignee: { name: 'Rildo' }, sender: { name: '+55 11 99999-0001' } } },
+      { id: 9, waiting_since: 1795007100, meta: { assignee: { name: 'Rildo' }, sender: { name: '5511999990002' } } },
+    ] } };
+    const { fetchFn } = router({ list: json(list) });
+    const { sla } = await createWootdeskCollector(cfg, fetchFn, NOW).collect();
+    expect(sla.overdue.map((c) => c.contact)).toEqual([null, null]);
+    expect(JSON.stringify(sla)).not.toMatch(/99999-0001|5511999990002/);
+  });
 });

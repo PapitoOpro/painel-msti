@@ -68,4 +68,19 @@ describe('useSnapshot', () => {
     act(() => FakeES.instances[0]!.emit('snapshot', snap('2026-11-17T12:00:00Z')));
     expect(result.current.snapshot?.wootdesk.status).toBe('ok');
   });
+
+  it('stream_error_with_expired_session_shows_login_and_stops_retrying', async () => {
+    const f = vi.fn().mockResolvedValueOnce({ status: 200 }).mockResolvedValue({ status: 401 });
+    vi.stubGlobal('fetch', f);
+    const { result } = renderHook(() => useSnapshot((url) => new FakeES(url)));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    act(() => FakeES.instances[0]!.onerror?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+    expect(result.current.authRequired).toBe(true);
+    expect(FakeES.instances).toHaveLength(1);
+  });
 });

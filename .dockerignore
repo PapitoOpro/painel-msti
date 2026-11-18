@@ -1,0 +1,6 @@
+node_modules
+.env
+.superpowers
+.git
+**/dist
+*.log

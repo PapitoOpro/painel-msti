@@ -73,4 +73,18 @@ describe('http', () => {
     ctrl.abort();
     expect(buf).toContain('"open":7');
   });
+
+  it('close_completes_promptly_even_with_an_open_stream', async () => {
+    const { app, cookie } = await setup();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = app.server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const res = await fetch(`http://127.0.0.1:${port}/api/stream`, { headers: { cookie } });
+    const reader = res.body!.getReader();
+    await reader.read();
+    const started = Date.now();
+    await Promise.race([app.close(), new Promise((r) => setTimeout(r, 3000))]);
+    expect(Date.now() - started).toBeLessThan(1500);
+    reader.cancel().catch(() => undefined);
+  });
 });

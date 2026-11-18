@@ -38,7 +38,19 @@ export function useSnapshot(
       es.addEventListener('snapshot', (e) => setSnapshot(JSON.parse(e.data) as Snapshot));
       es.onerror = () => {
         es?.close();
-        if (!cancelled) retry = setTimeout(connect, RECONNECT_MS);
+        void (async () => {
+          // an expired session also surfaces as a stream error: show the login instead of retrying forever
+          try {
+            const res = await fetch('/api/snapshot');
+            if (res.status === 401) {
+              if (!cancelled) setAuthRequired(true);
+              return;
+            }
+          } catch {
+            // offline: keep retrying
+          }
+          if (!cancelled) retry = setTimeout(connect, RECONNECT_MS);
+        })();
       };
     };
 

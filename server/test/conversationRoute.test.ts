@@ -99,5 +99,11 @@ describe('wootdesk messages fetcher', () => {
     const f = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
     await expect(createMessagesFetcher(cfg, f)(9)).rejects.toThrow(/500/);
   });
-});
 
+  it('sender_name_that_is_a_phone_number_becomes_generic_label', async () => {
+    const payload = [{ id: 1, message_type: 0, private: false, content: 'oi', created_at: 1, sender: { name: '+55 11 99999-0001' } }];
+    const out = await createMessagesFetcher(cfg, raw(payload))(9);
+    expect(out[0]!.who).toBe('Cliente');
+    expect(JSON.stringify(out)).not.toContain('99999-0001');
+  });
+});

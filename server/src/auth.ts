@@ -40,7 +40,7 @@ function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
+export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats(): { buckets: number } } {
   const now = opts.now ?? Date.now;
   const allowed = new Set(opts.allowedEmails.map((e) => e.toLowerCase()));
   const codes = new Map<string, { hash: string; expiresAt: number }>();
@@ -49,10 +49,12 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
   const sign = (value: string): string => createHmac('sha256', opts.sessionSecret).update(value).digest('base64url');
   const hashCode = (code: string): string => createHash('sha256').update(`${opts.sessionSecret}:${code}`).digest('hex');
 
+  /** Counts one attempt; false once the key went over its limit in the current window. */
   const hit = (key: string, max: number): boolean => {
     const t = now();
+    for (const [k, b] of buckets) if (b.resetAt <= t) buckets.delete(k); // sweep expired entries
     const b = buckets.get(key);
-    if (!b || b.resetAt <= t) {
+    if (!b) {
       buckets.set(key, { count: 1, resetAt: t + WINDOW_MS });
       return true;
     }
@@ -82,17 +84,14 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     const parsed = bodySchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
     const email = parsed.data.email.toLowerCase();
-    if (!hit(`req:${email}`, MAX_PER_EMAIL) || !hit(`ip:${req.ip}`, MAX_PER_IP)) {
-      return reply.code(429).send({ error: 'too_many_attempts' });
-    }
-    if (allowed.has(email)) {
+    // IP first, so random e-mails from one address never create per-email state.
+    if (!hit(`ip:${req.ip}`, MAX_PER_IP)) return reply.code(429).send({ error: 'too_many_attempts' });
+    // Same answer for every e-mail (known, unknown, over the limit): nothing reveals who is authorized.
+    if (allowed.has(email) && hit(`req:${email}`, MAX_PER_EMAIL)) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
       codes.set(email, { hash: hashCode(code), expiresAt: now() + CODE_TTL_MS });
-      try {
-        await opts.mailer.sendCode(email, code);
-      } catch (err) {
-        req.log.error({ err }, 'mail send failed');
-      }
+      // Not awaited: SMTP latency must not differ between authorized and other addresses.
+      opts.mailer.sendCode(email, code).catch((err: unknown) => req.log.error({ err }, 'mail send failed'));
     }
     return reply.code(204).send();
   });
@@ -101,9 +100,10 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     const parsed = bodySchema.safeParse(req.body);
     if (!parsed.success || !parsed.data.code) return reply.code(400).send({ error: 'invalid_request' });
     const email = parsed.data.email.toLowerCase();
-    if (!hit(`ver:${email}`, MAX_PER_EMAIL) || !hit(`ip:${req.ip}`, MAX_PER_IP)) {
-      return reply.code(429).send({ error: 'too_many_attempts' });
-    }
+    if (!hit(`ip:${req.ip}`, MAX_PER_IP)) return reply.code(429).send({ error: 'too_many_attempts' });
+    const known = allowed.has(email);
+    // Over the per-e-mail limit looks exactly like a wrong code (no known/unknown difference).
+    if (!known || !hit(`ver:${email}`, MAX_PER_EMAIL)) return reply.code(401).send({ error: 'invalid_code' });
     const entry = codes.get(email);
     if (!entry || entry.expiresAt <= now() || !safeEqual(entry.hash, hashCode(parsed.data.code))) {
       return reply.code(401).send({ error: 'invalid_code' });
@@ -117,4 +117,6 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): void {
     );
     return reply.code(204).send();
   });
+
+  return { stats: () => ({ buckets: buckets.size }) };
 }
