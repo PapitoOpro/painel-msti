@@ -20,8 +20,8 @@ const activeCallsSchema = z.object({
 const queuePerfSchema = z.object({
   value: z.array(z.object({
       QueueDn: z.string(),
-      QueueReceivedCount: z.number(),
-      QueueAnsweredCount: z.number(),
+      QueueReceivedCount: z.number().nullable().optional(),
+      QueueAnsweredCount: z.number().nullable().optional(),
       ExtensionDisplayName: z.string().nullable().optional(),
       ExtensionAnsweredCount: z.number().nullable().optional(),
       TalkTime: z.string().nullable().optional(),
@@ -71,10 +71,12 @@ const rank = (label: string): number => {
   return i === -1 ? PROFILE_ORDER.length : i;
 };
 
-/** "hh:mm:ss" or "d.hh:mm:ss" to seconds; 0 when unparseable. */
+/** ISO 8601 ("PT1H2M3.5S", what 3CX returns) or "[d.]hh:mm:ss" to whole seconds; 0 when unparseable. */
 function talkSeconds(t: string | null | undefined): number {
-  const m = t?.match(/^(?:(\d+)\.)?(\d+):(\d{2}):(\d{2})/);
-  return m ? Number(m[1] ?? 0) * 86_400 + Number(m[2]) * 3600 + Number(m[3]) * 60 + Number(m[4]) : 0;
+  const iso8601 = t?.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/);
+  if (iso8601) return Math.floor(Number(iso8601[1] ?? 0) * 86_400 + Number(iso8601[2] ?? 0) * 3600 + Number(iso8601[3] ?? 0) * 60 + Number(iso8601[4] ?? 0));
+  const clock = t?.match(/^(?:(\d+)\.)?(\d+):(\d{2}):(\d{2})/);
+  return clock ? Number(clock[1] ?? 0) * 86_400 + Number(clock[2]) * 3600 + Number(clock[3]) * 60 + Number(clock[4]) : 0;
 }
 
 interface QueueReport {
@@ -135,7 +137,7 @@ export function createThreeCxCollector(
         if (!counted.has(r.QueueDn)) continue;
         // queue totals repeat on every agent row: take the max, never the sum
         const e = perQueue.get(r.QueueDn) ?? { received: 0, answered: 0 };
-        perQueue.set(r.QueueDn, { received: Math.max(e.received, r.QueueReceivedCount), answered: Math.max(e.answered, r.QueueAnsweredCount) });
+        perQueue.set(r.QueueDn, { received: Math.max(e.received, r.QueueReceivedCount ?? 0), answered: Math.max(e.answered, r.QueueAnsweredCount ?? 0) });
         const name = r.ExtensionDisplayName;
         if (!name || ignored.has(name)) continue;
         const a = perAgent.get(name) ?? { name, answered: 0, talkSec: 0 };

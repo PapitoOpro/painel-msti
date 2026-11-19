@@ -201,4 +201,21 @@ describe('threecx collector', () => {
     expect(data.answeredToday).toBeNull();
     expect(data.answeredByAgent).toEqual([]);
   });
+
+  it('real_report_shape_iso_durations_and_rows_without_queue_counts', async () => {
+    const report = json({
+      value: [
+        { QueueDn: '8000', ExtensionDisplayName: 'Ana', ExtensionAnsweredCount: 4, TalkTime: 'PT1H2M3.5S', QueueReceivedCount: 6, QueueAnsweredCount: 5 },
+        { QueueDn: '8000', ExtensionDisplayName: 'Beto', QueueReceivedCount: 6, QueueAnsweredCount: 5 },
+        { QueueDn: '8000', ExtensionDisplayName: 'Caio', ExtensionAnsweredCount: 1, TalkTime: 'PT0S', QueueReceivedCount: 6, QueueAnsweredCount: 5 },
+        { QueueDn: '8003', ExtensionDisplayName: 'Ana' },
+      ],
+    });
+    const data = await createThreeCxCollector(cfg, setup({ report }).fetchFn).collect();
+    expect(data.missedToday).toBe(1);
+    expect(data.answeredByAgent).toEqual([
+      { name: 'Ana', answered: 4, talkSec: 3723 },
+      { name: 'Caio', answered: 1, talkSec: 0 },
+    ]);
+  });
 });
