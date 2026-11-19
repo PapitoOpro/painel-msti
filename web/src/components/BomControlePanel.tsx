@@ -27,7 +27,7 @@ export function BomControlePanel({ data }: { data: BomControleData }) {
         <Stat label={`Abertos em ${day}/${month}`} value={data.openedLastDay.count} />
       </div>
       <p className="muted">
-        Relatório de {dayMonth(data.reportAt)} às {time(data.reportAt)}. Atualiza uma vez por dia.
+        Relatório de {dayMonth(data.reportAt)} às {time(data.reportAt)}.
       </p>
 
       <h3>Por responsável</h3>

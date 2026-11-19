@@ -8,7 +8,6 @@ export interface MailReport {
 export type ReportFetcher = () => Promise<MailReport | null>;
 
 const SP_OFFSET_MS = 3 * 3_600_000; // America/Sao_Paulo, no DST
-const DAY_MS = 86_400_000;
 const CLOSED = 'Fechado';
 const COL = { opened: 0, priority: 6, stage: 8 } as const;
 const PRIORITY_LABELS: Record<string, string> = { Critica: 'Crítica' };
@@ -17,9 +16,12 @@ const PRIORITY_ORDER = ['Crítica', 'Alta', 'Normal', 'Baixa'];
 const tally = (m: Map<string, number>): [string, number][] => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 const bump = (m: Map<string, number>, k: string): void => void m.set(k, (m.get(k) ?? 0) + 1);
 
-/** Day before the e-mail was sent, in São Paulo time, as dd/mm/yyyy and yyyy-mm-dd. */
+/**
+ * Day the report covers, in São Paulo time. The report is generated a few minutes before it is sent, so a
+ * 00:00 report covers the previous day and an 11:00 one covers today so far.
+ */
 function lastDay(sentAt: Date): { br: string; iso: string } {
-  const iso = new Date(sentAt.getTime() - SP_OFFSET_MS - DAY_MS).toISOString().slice(0, 10);
+  const iso = new Date(sentAt.getTime() - SP_OFFSET_MS - 10 * 60_000).toISOString().slice(0, 10);
   const [y, m, d] = iso.split('-');
   return { br: `${d}/${m}/${y}`, iso };
 }

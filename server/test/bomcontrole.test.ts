@@ -32,6 +32,13 @@ describe('parseTicketsCsv', () => {
     expect(d.openedLastDay).toEqual({ date: '2026-11-18', count: 3 });
   });
 
+  it('midday_report_counts_tickets_opened_today_so_far', () => {
+    const midday = parseTicketsCsv(csv, new Date('2026-11-18T14:00:05Z')); // 11:00 in São Paulo
+    expect(midday.openedLastDay).toEqual({ date: '2026-11-18', count: 3 });
+    const evening = parseTicketsCsv(csv, new Date('2026-11-20T20:00:05Z')); // 17:00 on 20/11
+    expect(evening.openedLastDay).toEqual({ date: '2026-11-20', count: 0 });
+  });
+
   it('groups_open_tickets_by_agent_biggest_first_keeping_agents_with_zero', () => {
     expect(d.byAgent).toEqual([
       { name: 'Ana Lima', open: 2 },
