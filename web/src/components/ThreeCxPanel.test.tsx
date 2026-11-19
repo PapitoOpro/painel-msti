@@ -8,6 +8,11 @@ afterEach(cleanup);
 const base: ThreeCxData = {
   activeCalls: 2,
   missedToday: 5,
+  answeredToday: 48,
+  answeredByAgent: [
+    { name: 'Ana', answered: 30, talkSec: 5400 },
+    { name: 'Beto', answered: 18, talkSec: 900 },
+  ],
   queueWaiting: 1,
   longCallMin: 15,
   disconnected: 14,
@@ -73,5 +78,19 @@ describe('ThreeCxPanel', () => {
   it('no_calls_message_when_idle', () => {
     render(<ThreeCxPanel data={{ ...base, calls: [], activeCalls: 0 }} />);
     expect(screen.getByText(/Nenhuma chamada em andamento/i)).toBeTruthy();
+  });
+
+  it('shows_answered_today_and_each_agents_answered_calls_with_talk_time', () => {
+    render(<ThreeCxPanel data={base} />);
+    expect(screen.getByText('Atendidas hoje').previousSibling?.textContent).toBe('48');
+    const ana = screen.getByText('Ana', { selector: '.answered__name' }).closest('li');
+    expect(ana?.textContent).toContain('30');
+    expect(ana?.textContent).toContain('1h 30');
+  });
+
+  it('answered_shows_dash_and_hides_the_list_when_report_is_unavailable', () => {
+    render(<ThreeCxPanel data={{ ...base, answeredToday: null, answeredByAgent: [] }} />);
+    expect(screen.getByText('Atendidas hoje').previousSibling?.textContent).toBe('—');
+    expect(screen.queryByText(/Atendidas por agente/i)).toBeNull();
   });
 });

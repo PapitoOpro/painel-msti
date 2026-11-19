@@ -15,6 +15,7 @@ export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
     <>
       <div className="stats">
         <Stat label="Chamadas ativas" value={data.activeCalls} />
+        <Stat label="Atendidas hoje" value={data.answeredToday ?? '—'} />
         <Stat label="Perdidas hoje" value={data.missedToday ?? '—'} />
         <Stat label="Na fila" value={data.queueWaiting} />
       </div>
@@ -31,6 +32,23 @@ export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {data.answeredByAgent.length > 0 && (
+        <>
+          <h3>Atendidas por agente</h3>
+          <ul className="list">
+            {data.answeredByAgent.map((a) => (
+              <li key={a.name}>
+                <span className="answered__name">{a.name}</span>
+                <span>
+                  <small>{formatDuration(a.talkSec)} em ligação · </small>
+                  <b>{a.answered}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <h3>Agentes · {data.agents.length}</h3>

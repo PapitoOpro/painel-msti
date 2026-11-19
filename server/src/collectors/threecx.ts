@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
-import type { Collector, ThreeCxData } from '../types.js';
+import type { Collector, ThreeCxAnswered, ThreeCxData } from '../types.js';
 
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
@@ -18,7 +18,14 @@ const activeCallsSchema = z.object({
   ),
 });
 const queuePerfSchema = z.object({
-  value: z.array(z.object({ QueueDn: z.string(), QueueReceivedCount: z.number(), QueueAnsweredCount: z.number() })),
+  value: z.array(z.object({
+      QueueDn: z.string(),
+      QueueReceivedCount: z.number(),
+      QueueAnsweredCount: z.number(),
+      ExtensionDisplayName: z.string().nullable().optional(),
+      ExtensionAnsweredCount: z.number().nullable().optional(),
+      TalkTime: z.string().nullable().optional(),
+    })),
 });
 const usersSchema = z.object({
   value: z.array(
@@ -64,6 +71,18 @@ const rank = (label: string): number => {
   return i === -1 ? PROFILE_ORDER.length : i;
 };
 
+/** "hh:mm:ss" or "d.hh:mm:ss" to seconds; 0 when unparseable. */
+function talkSeconds(t: string | null | undefined): number {
+  const m = t?.match(/^(?:(\d+)\.)?(\d+):(\d{2}):(\d{2})/);
+  return m ? Number(m[1] ?? 0) * 86_400 + Number(m[2]) * 3600 + Number(m[3]) * 60 + Number(m[4]) : 0;
+}
+
+interface QueueReport {
+  missed: number;
+  answered: number;
+  byAgent: ThreeCxAnswered[];
+}
+
 /** Internal parties look like "1001 Ana"; external ones look like "55 11999990000 (11999990000)". */
 const extensionOf = (party: string | null | undefined): string | null => party?.match(/^(\d{2,6})\s/)?.[1] ?? null;
 
@@ -102,8 +121,8 @@ export function createThreeCxCollector(
     throw new Error(`threecx http 401 ${label}`);
   }
 
-  /** Received minus answered today, only for the counted queues. null when the report is unavailable. */
-  async function missedToday(counted: Set<string>): Promise<number | null> {
+  /** Today's queue report for the counted queues. null when the report is unavailable. */
+  async function queueReport(counted: Set<string>, ignored: Set<string>): Promise<QueueReport | null> {
     const to = now();
     const path =
       `/xapi/v1/ReportQueuePerformanceOverview/Pbx.GetQueuePerformanceOverviewData(periodFrom=${iso(startOfTodaySaoPaulo(to))},` +
@@ -111,16 +130,29 @@ export function createThreeCxCollector(
     try {
       const report = await get(path, queuePerfSchema);
       const perQueue = new Map<string, { received: number; answered: number }>();
+      const perAgent = new Map<string, ThreeCxAnswered>();
       for (const r of report.value) {
+        if (!counted.has(r.QueueDn)) continue;
         // queue totals repeat on every agent row: take the max, never the sum
         const e = perQueue.get(r.QueueDn) ?? { received: 0, answered: 0 };
         perQueue.set(r.QueueDn, { received: Math.max(e.received, r.QueueReceivedCount), answered: Math.max(e.answered, r.QueueAnsweredCount) });
+        const name = r.ExtensionDisplayName;
+        if (!name || ignored.has(name)) continue;
+        const a = perAgent.get(name) ?? { name, answered: 0, talkSec: 0 };
+        a.answered += r.ExtensionAnsweredCount ?? 0;
+        a.talkSec += talkSeconds(r.TalkTime);
+        perAgent.set(name, a);
       }
       let missed = 0;
-      for (const [dn, e] of perQueue) if (counted.has(dn)) missed += Math.max(0, e.received - e.answered);
-      return missed;
+      let answered = 0;
+      for (const e of perQueue.values()) {
+        missed += Math.max(0, e.received - e.answered);
+        answered += e.answered;
+      }
+      const byAgent = [...perAgent.values()].filter((a) => a.answered > 0).sort((a, b) => b.answered - a.answered || a.name.localeCompare(b.name));
+      return { missed, answered, byAgent };
     } catch (err) {
-      logger.warn({ source: 'threecx', error: err instanceof Error ? err.message : String(err) }, 'missed-calls report unavailable');
+      logger.warn({ source: 'threecx', error: err instanceof Error ? err.message : String(err) }, 'queue report unavailable');
       return null;
     }
   }
@@ -175,9 +207,12 @@ export function createThreeCxCollector(
         }))
         .sort((a, b) => Number(b.inCall) - Number(a.inCall) || rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
 
+      const report = await queueReport(counted, ignored);
       return {
         activeCalls: calls.length,
-        missedToday: await missedToday(counted),
+        missedToday: report?.missed ?? null,
+        answeredToday: report?.answered ?? null,
+        answeredByAgent: report?.byAgent ?? [],
         queueWaiting: waiting.length,
         longCallMin: cfg.threecx.longCallMin,
         disconnected: enabled.filter((u) => !u.IsRegistered && !inCall.has(u.Number)).length,

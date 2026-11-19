@@ -34,6 +34,11 @@ describe('threecx collector', () => {
     expect(data).toEqual({
       activeCalls: 2,
       missedToday: 5,
+      answeredToday: 48,
+      answeredByAgent: [
+        { name: 'Agente 101', answered: 20, talkSec: 600 },
+        { name: 'Agente 102', answered: 20, talkSec: 600 },
+      ],
       queueWaiting: 1,
       longCallMin: 15,
       disconnected: 1,
@@ -172,5 +177,28 @@ describe('threecx collector', () => {
     expect(data.activeCalls).toBe(1);
     expect(data.calls).toEqual([{ agents: ['Ana'], seconds: 60 }]);
     expect(JSON.stringify(data)).not.toContain('Telepol');
+  });
+
+  it('answered_by_agent_sums_only_counted_queues_biggest_first_and_skips_ignored_agents', async () => {
+    const report = json({
+      value: [
+        { QueueDn: '8000', ExtensionDisplayName: 'Ana', ExtensionAnsweredCount: 5, TalkTime: '00:02:30', QueueReceivedCount: 30, QueueAnsweredCount: 25 },
+        { QueueDn: '8000', ExtensionDisplayName: 'Beto', ExtensionAnsweredCount: 12, TalkTime: '1.01:00:05', QueueReceivedCount: 30, QueueAnsweredCount: 25 },
+        { QueueDn: '8000', ExtensionDisplayName: 'Telepol Manutenção', ExtensionAnsweredCount: 3, TalkTime: '00:00:10', QueueReceivedCount: 30, QueueAnsweredCount: 25 },
+        { QueueDn: '8003', ExtensionDisplayName: 'Ana', ExtensionAnsweredCount: 9, TalkTime: '00:09:00', QueueReceivedCount: 4, QueueAnsweredCount: 4 },
+      ],
+    });
+    const data = await createThreeCxCollector(cfg, setup({ report }).fetchFn).collect();
+    expect(data.answeredToday).toBe(25);
+    expect(data.answeredByAgent).toEqual([
+      { name: 'Beto', answered: 12, talkSec: 90_005 },
+      { name: 'Ana', answered: 5, talkSec: 150 },
+    ]);
+  });
+
+  it('answered_fields_are_null_and_empty_when_the_report_is_unavailable', async () => {
+    const data = await createThreeCxCollector(cfg, setup({ report: json({}, 500) }).fetchFn).collect();
+    expect(data.answeredToday).toBeNull();
+    expect(data.answeredByAgent).toEqual([]);
   });
 });

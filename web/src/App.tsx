@@ -26,7 +26,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <span className="logo-tile"><img src="/logo.svg" alt="MSTI do Brasil" /></span>
+        <span className="logo-tile logo-tile--mark"><img src="/logo-mark.svg" alt="MSTI do Brasil" /></span>
         <h1>Painel de operação</h1>
         {stale && <span className="badge">Dados desatualizados</span>}
         <button onClick={() => setMuted(!muted)}>{muted ? '🔕 Som desligado' : '🔔 Som'}</button>

@@ -70,9 +70,19 @@ export interface ThreeCxCall {
   seconds: number;
 }
 
+export interface ThreeCxAnswered {
+  name: string;
+  answered: number;
+  talkSec: number;
+}
+
 export interface ThreeCxData {
   activeCalls: number;
   missedToday: number | null;
+  /** Calls answered today in the counted queues. null when the report is unavailable. */
+  answeredToday: number | null;
+  /** Per agent, today, counted queues only. Empty when the report is unavailable. */
+  answeredByAgent: ThreeCxAnswered[];
   queueWaiting: number;
   longCallMin: number;
   /** Enabled extensions without a connected phone/softphone. */

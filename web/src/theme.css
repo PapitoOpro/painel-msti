@@ -88,6 +88,8 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .logo-tile { display: inline-grid; place-items: center; background: #fff; border-radius: 10px; padding: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
 .logo-tile img { display: block; height: 38px; width: auto; }
 .logo-tile--lg img { height: 72px; }
+.logo-tile--mark { padding: 7px 10px; border-radius: 12px; }
+.logo-tile--mark img { height: 30px; }
 
 /* ---------- Login ---------- */
 .login { position: relative; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; overflow: hidden; }
