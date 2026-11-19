@@ -1,6 +1,7 @@
 import type { AgentStatus, StatusEvent, WootdeskData } from '../types';
 import { AssigneeGroup, groupByAssignee } from './AssigneeGroup';
 import { ConversationRow } from './ConversationRow';
+import { GroupsTree } from './GroupsTree';
 import { Stat } from './Stat';
 
 const RECENT_EVENT_MS = 5 * 60_000;
@@ -96,15 +97,7 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
         </section>
       )}
 
-      {sla.groups.length > 0 && (
-        <section className="backlog">
-          <h3>Grupos · {sla.groups.length}</h3>
-          <p className="muted">Conversas de grupo, sem atendente fixo. Não contam para o prazo.</p>
-          {sla.groups.map((c) => (
-            <ConversationRow key={c.id} conv={c} />
-          ))}
-        </section>
-      )}
+      {sla.groups.length > 0 && <GroupsTree groups={sla.groups} />}
 
       {sla.outsideHours.count > 0 && (
         <section className="outside">

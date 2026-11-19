@@ -113,6 +113,18 @@ describe('WootdeskPanel', () => {
     expect(screen.getByText(/Grupos · 1/i)).toBeTruthy();
   });
 
+  it('groups_are_a_collapsed_tree_that_expands_on_click', () => {
+    render(<WootdeskPanel data={base} />);
+    const head = screen.getByRole('button', { name: /Grupos · 1/i });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Grupo Tecnico')).toBeNull();
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Grupo Tecnico')).toBeTruthy();
+    fireEvent.click(head);
+    expect(screen.queryByText('Grupo Tecnico')).toBeNull();
+  });
+
   it('backlog_is_grouped_by_assignee_with_unassigned_first', () => {
     const data = {
       ...base,
