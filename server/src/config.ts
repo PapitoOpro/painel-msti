@@ -48,6 +48,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().min(1),
   SMTP_PASS: z.string().min(1),
   SMTP_FROM: z.string().min(1),
+  IMAP_HOST: z.string().min(1).optional(),
+  IMAP_PORT: z.coerce.number().int().positive().default(993),
 });
 
 export interface Config {
@@ -60,6 +62,8 @@ export interface Config {
   ignoreAgents: string[];
   sessionSecret: string;
   smtp: { host: string; port: number; user: string; pass: string; from: string };
+  /** Same mailbox as the SMTP sender unless overridden: the panel reads the Bom Controle report from it. */
+  imap: { host: string; port: number; user: string; pass: string };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -79,5 +83,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     ignoreAgents: e.IGNORE_AGENTS,
     sessionSecret: e.SESSION_SECRET,
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.SMTP_FROM },
+    imap: { host: e.IMAP_HOST ?? e.SMTP_HOST, port: e.IMAP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS },
   };
 }

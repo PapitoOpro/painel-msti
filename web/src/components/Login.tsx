@@ -79,7 +79,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="logo-tile logo-tile--lg">
-          <img src="/logo.png" alt="MSTI do Brasil" />
+          <img src="/logo.svg" alt="MSTI do Brasil" />
         </div>
 
         <AnimatePresence mode="wait" initial={false}>

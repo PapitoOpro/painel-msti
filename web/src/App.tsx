@@ -1,26 +1,13 @@
 import { useEffect, useState } from 'react';
+import { BomControlePanel } from './components/BomControlePanel';
 import { Login } from './components/Login';
 import { SourceCard } from './components/SourceCard';
-import { Stat } from './components/Stat';
 import { ThreeCxPanel } from './components/ThreeCxPanel';
 import { WootdeskPanel } from './components/WootdeskPanel';
 import { useAlerts } from './hooks/useAlerts';
 import { useSnapshot } from './hooks/useSnapshot';
 
 type Theme = 'dark' | 'light';
-
-function List({ rows }: { rows: { key: string; value: number | string }[] }) {
-  return (
-    <ul className="list">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <span>{r.key}</span>
-          <b>{r.value}</b>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export default function App() {
   const { snapshot, stale, authRequired } = useSnapshot();
@@ -39,7 +26,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="top">
-        <span className="logo-tile"><img src="/logo.png" alt="MSTI do Brasil" /></span>
+        <span className="logo-tile"><img src="/logo.svg" alt="MSTI do Brasil" /></span>
         <h1>Painel de operação</h1>
         {stale && <span className="badge">Dados desatualizados</span>}
         <button onClick={() => setMuted(!muted)}>{muted ? '🔕 Som desligado' : '🔔 Som'}</button>
@@ -54,15 +41,7 @@ export default function App() {
             {(d) => <WootdeskPanel data={d} />}
           </SourceCard>
           <SourceCard title="Bom Controle" state={snapshot.bomcontrole}>
-            {(d) => (
-              <>
-                <div className="stats">
-                  <Stat label="Chamados abertos" value={d.open} />
-                </div>
-                <List rows={d.byResponsible.map((r) => ({ key: r.name, value: r.count }))} />
-                <List rows={d.byPriority.map((p) => ({ key: p.priority, value: p.count }))} />
-              </>
-            )}
+            {(d) => <BomControlePanel data={d} />}
           </SourceCard>
           <SourceCard title="3CX" state={snapshot.threecx}>
             {(d) => <ThreeCxPanel data={d} />}

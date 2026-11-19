@@ -45,8 +45,14 @@ export interface WootdeskData {
 }
 
 export interface BomControleData {
+  /** When the scheduled report e-mail was sent (it is generated once a day, at opening). */
+  reportAt: string;
+  /** Tickets not in the "Fechado" stage. */
   open: number;
-  byResponsible: { name: string; count: number }[];
+  /** Tickets opened on the last day covered by the report (the day before it was sent). */
+  openedLastDay: { date: string; count: number };
+  byAgent: { name: string; open: number }[];
+  byStage: { stage: string; count: number }[];
   byPriority: { priority: string; count: number }[];
 }
 
