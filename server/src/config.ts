@@ -50,6 +50,23 @@ const envSchema = z.object({
   SMTP_FROM: z.string().min(1),
   IMAP_HOST: z.string().min(1).optional(),
   IMAP_PORT: z.coerce.number().int().positive().default(993),
+  DATA_DIR: z.string().min(1).default('./data'),
+  // A regular Bom Controle user the panel logs in as; without it only the daily report and e-mails are used.
+  BOMCONTROLE_AUTOCLOSE_DAYS: z.coerce.number().int().min(0).default(2),
+  BOMCONTROLE_USER: z.string().min(1).optional(),
+  BOMCONTROLE_PASS: z.string().min(1).optional(),
+  CHROME_PATH: z.string().min(1).optional(),
+  BROWSER_NO_SANDBOX: z.enum(['1', 'true', '0', 'false']).default('0').transform((v) => v === '1' || v === 'true'),
+  BOMCONTROLE_REPORT_SENDER: z.string().min(1).default('app@bomcontrole.net'),
+  // Until 19/11 the notifications came from app@bomcontrole.net; since then, from the company's own SMTP.
+  BOMCONTROLE_SENDERS: z
+    .string()
+    .default('bomcontrole@mstiautomacao.com.br,app@bomcontrole.net')
+    .transform((v) => v.split(',').map((n) => n.trim().toLowerCase()).filter(Boolean)),
+  BOMCONTROLE_CLOSED_STAGES: z
+    .string()
+    .default('Feito,Pago,Fechado')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
 });
 
 export interface Config {
@@ -62,8 +79,14 @@ export interface Config {
   ignoreAgents: string[];
   sessionSecret: string;
   smtp: { host: string; port: number; user: string; pass: string; from: string };
-  /** Same mailbox as the SMTP sender unless overridden: the panel reads the Bom Controle report from it. */
-  imap: { host: string; port: number; user: string; pass: string };
+  /** Server the technicians' mailboxes (data/mailboxes.json) are read from; same host as SMTP unless overridden. */
+  imap: { host: string; port: number };
+  /** The panel's own mailbox, where Bom Controle e-mails the scheduled report. */
+  reportMailbox: { host: string; port: number; user: string; pass: string };
+  dataDir: string;
+  /** Bom Controle web login and browser settings; null when no login is configured. */
+  web: { user: string; pass: string; chromePath?: string; noSandbox: boolean } | null;
+  bomcontrole: { senders: string[]; reportSender: string; closedStages: string[]; autoCloseDays: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -83,6 +106,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     ignoreAgents: e.IGNORE_AGENTS,
     sessionSecret: e.SESSION_SECRET,
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.SMTP_FROM },
-    imap: { host: e.IMAP_HOST ?? e.SMTP_HOST, port: e.IMAP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS },
+    imap: { host: e.IMAP_HOST ?? e.SMTP_HOST, port: e.IMAP_PORT },
+    reportMailbox: { host: e.IMAP_HOST ?? e.SMTP_HOST, port: e.IMAP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS },
+    dataDir: e.DATA_DIR,
+    web: e.BOMCONTROLE_USER && e.BOMCONTROLE_PASS ? { user: e.BOMCONTROLE_USER, pass: e.BOMCONTROLE_PASS, ...(e.CHROME_PATH ? { chromePath: e.CHROME_PATH } : {}), noSandbox: e.BROWSER_NO_SANDBOX } : null,
+    bomcontrole: { senders: e.BOMCONTROLE_SENDERS, reportSender: e.BOMCONTROLE_REPORT_SENDER, closedStages: e.BOMCONTROLE_CLOSED_STAGES, autoCloseDays: e.BOMCONTROLE_AUTOCLOSE_DAYS },
   };
 }

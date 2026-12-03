@@ -17,6 +17,9 @@ COPY web/package.json web/
 RUN npm ci --omit=dev -w server
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/web/dist web/dist
+# Headless browser the panel uses to read the Bom Controle board (no API available).
+RUN apk add --no-cache chromium
+ENV CHROME_PATH=/usr/bin/chromium BROWSER_NO_SANDBOX=1
 USER node
 WORKDIR /app/server
 EXPOSE 8080

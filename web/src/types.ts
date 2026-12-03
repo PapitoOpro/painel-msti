@@ -44,16 +44,36 @@ export interface WootdeskData {
   sla: WootdeskSla;
 }
 
+export type PeriodId = 'today' | 'yesterday' | 'week' | 'month';
+
+export interface BomControlePeriod {
+  /** First and last day covered, YYYY-MM-DD, both inclusive. */
+  from: string;
+  to: string;
+  /** Tickets created in the period. */
+  opened: number;
+  /** Tickets that reached a closed stage in the period. */
+  closed: number;
+  byAgent: { name: string; opened: number; closed: number }[];
+}
+
 export interface BomControleData {
-  /** When the scheduled report e-mail was sent (it is generated once a day, at opening). */
-  reportAt: string;
-  /** Tickets not in the "Fechado" stage. */
+  /** Newest ticket notification seen. */
+  lastEventAt: string | null;
+  /** When the scheduled report the numbers start from was e-mailed; null when none was found yet. */
+  reportAt: string | null;
+  /** When the numbers were read straight from the Bom Controle board; null when only report and e-mails were available. */
+  liveAt: string | null;
+  /** Known tickets not in a closed stage. */
   open: number;
-  /** Tickets opened on the last day covered by the report (the day before it was sent). */
-  openedLastDay: { date: string; count: number };
+  /** Activity per period (São Paulo days), so the panel can switch period without asking the server. */
+  periods: Record<PeriodId, BomControlePeriod>;
   byAgent: { name: string; open: number }[];
   byStage: { stage: string; count: number }[];
-  byPriority: { priority: string; count: number }[];
+  /** One row per technician: every ticket they hold that is not archived ("Fechado"), by stage. */
+  agents: { name: string; stages: { stage: string; count: number }[] }[];
+  /** Tickets in a closed stage other than "Fechado" (e.g. Feito, Pago): finished, waiting to be archived. */
+  finished: { stage: string; count: number }[];
 }
 
 export interface ThreeCxAgent {

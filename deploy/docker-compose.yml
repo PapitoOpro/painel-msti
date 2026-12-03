@@ -3,6 +3,9 @@ services:
     build:
       context: ..
     env_file: ../.env
+    volumes:
+      # mailboxes.json (technician mailboxes) and the Bom Controle event log; must be writable by uid 1000 (node).
+      - ./data:/app/server/data
     restart: unless-stopped
     expose:
       - "8080"

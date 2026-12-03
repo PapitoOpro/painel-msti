@@ -158,3 +158,14 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .dot--ok { background: #4be3a0; }
 .dot--away { background: #ffb84d; }
 .agroup--group { border-left-color: var(--muted); }
+
+.period { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.period button { padding: 5px 12px; font-size: 0.85rem; }
+.period button[aria-pressed='true'] { background: var(--accent); color: #12101c; border-color: var(--accent); font-weight: 600; }
+.list__detail { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.matrix { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.matrix th, .matrix td { padding: 6px 4px; text-align: center; border-top: 1px solid var(--line); }
+.matrix thead th { color: var(--muted); font-weight: 600; font-size: 0.75rem; border-top: 0; }
+.matrix th:first-child { text-align: left; font-weight: 600; }
+.matrix tbody td { color: var(--text); }

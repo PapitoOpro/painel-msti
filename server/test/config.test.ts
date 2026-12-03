@@ -64,7 +64,7 @@ describe('loadConfig', () => {
   });
 
   it('imap_defaults_to_the_smtp_mailbox_and_can_be_overridden', () => {
-    expect(loadConfig(full).imap).toEqual({ host: 'smtp.example.com', port: 993, user: 'u', pass: 'p' });
+    expect(loadConfig(full).imap).toEqual({ host: 'smtp.example.com', port: 993 });
     expect(loadConfig({ ...full, IMAP_HOST: 'imap.example.com', IMAP_PORT: '143' }).imap).toMatchObject({ host: 'imap.example.com', port: 143 });
   });
 });
