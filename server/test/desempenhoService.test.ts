@@ -11,9 +11,9 @@ import { ReopenTracker } from '../src/desempenho/reopens.js';
 import { buildView, createDesempenhoService } from '../src/desempenho/service.js';
 import type { WootdeskPersonStats } from '../src/desempenho/wootdeskStats.js';
 
-const victor: Mailbox = { email: 'victor@mstiautomacao.com.br', pass: '', name: 'Victor', role: 'tecnico', suporte: true };
-const gabriela: Mailbox = { email: 'gabriela@mstiautomacao.com.br', pass: '', name: 'Gabriela Rocha', role: 'tecnico', suporte: true, wootdeskName: 'Gabriela' };
-const rafael: Mailbox = { email: 'rafael@mstiautomacao.com.br', pass: '', name: 'Rafael', role: 'tecnico', suporte: false };
+const victor: Mailbox = { email: 'victor@mstiautomacao.com.br', pass: '', name: 'Victor', role: 'tecnico', suporte: true, gestor: false };
+const gabriela: Mailbox = { email: 'gabriela@mstiautomacao.com.br', pass: '', name: 'Gabriela Rocha', role: 'tecnico', suporte: true, gestor: false, wootdeskName: 'Gabriela' };
+const rafael: Mailbox = { email: 'rafael@mstiautomacao.com.br', pass: '', name: 'Rafael', role: 'tecnico', suporte: false, gestor: true };
 const NOW = new Date('2026-12-09T15:00:00-03:00');
 
 const prazo = (over: Partial<PrazoResult> = {}): PrazoResult => ({ ok: 18, total: 20, concluded: 19, toFinish: [], ...over });
@@ -203,5 +203,26 @@ describe('desempenho service', () => {
     expect(observe).not.toHaveBeenCalled();
     s.svc.onBoard([board(1, 'Fazendo'), board(77, 'Fazer')]);
     expect(observe).toHaveBeenCalledWith([{ id: 1, agent: 'Victor', closed: false }], NOW);
+  });
+
+  it('team_view_only_for_managers', async () => {
+    const { svc } = service();
+    await svc.refresh();
+    expect(svc.teamView('victor@mstiautomacao.com.br')).toBeNull();
+    expect(svc.teamView('ninguem@mstiautomacao.com.br')).toBeNull();
+    expect(svc.teamView('rafael@mstiautomacao.com.br')).not.toBeNull();
+  });
+
+  it('team_view_lists_support_people_and_sums_the_team', async () => {
+    const { svc } = service();
+    await svc.refresh();
+    const team = svc.teamView('rafael@mstiautomacao.com.br')!;
+    expect(team.people.map((p) => p.person)).toEqual(['Gabriela Rocha', 'Victor']);
+    const fr = (v: { metrics: { id: string; value: number | null; cases: number }[] }) => v.metrics.find((m) => m.id === 'primeiraResposta')!;
+    // Victor 17/20 + Gabriela 1/10 = 18/30.
+    expect(fr(team.equipe)).toMatchObject({ value: 60, cases: 30 });
+    expect(team.equipe.person).toBe('Equipe');
+    expect(team.equipe.toFinish).toEqual([]);
+    expect(team.equipe.satisfacaoMedia).toBe(4.6);
   });
 });

@@ -6,7 +6,7 @@ import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
-import { loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
+import { isManager, loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
 import { createImapSync } from './collectors/bomcontroleMail.js';
 import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
 import { createWebTicketFetcher, type WebTicketFetcher } from './collectors/bomcontroleWeb.js';
@@ -30,8 +30,8 @@ const mailboxesFile = join(config.dataDir, 'mailboxes.json');
 
 const desempenho = createDesempenhoService({
   loadMailboxes: () => loadMailboxes(mailboxesFile),
-  // Same subject prefix as "Tickets por agente": told apart by the CSV header.
-  fetchCsv: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender, { encoding: 'utf-8', accept: isPrazoReport }),
+  // Any Bom Controle report subject (the schedule's name may change): told apart by the CSV header.
+  fetchCsv: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender, { subject: '[BomControle]', encoding: 'utf-8', accept: isPrazoReport }),
   prazo: new PrazoStore(join(config.dataDir, 'desempenho-chamados.json')),
   reopens: new ReopenTracker(join(config.dataDir, 'desempenho-reaberturas.json')),
   woot: createWootdeskStats(config.wootdesk, config.sla.holidays),
@@ -82,6 +82,7 @@ const app = buildServer({
   webDir: resolve(process.cwd(), '../web/dist'),
   messages: createMessagesFetcher(config),
   isSupport: (email) => supportPerson(loadMailboxes(mailboxesFile), email) !== null,
+  isManager: (email) => isManager(loadMailboxes(mailboxesFile), email),
   desempenho,
 });
 

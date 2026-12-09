@@ -1,4 +1,4 @@
-import { supportPerson, type Mailbox } from '../collectors/bomcontroleMailboxes.js';
+import { isManager, supportPerson, type Mailbox } from '../collectors/bomcontroleMailboxes.js';
 import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
@@ -34,6 +34,14 @@ export interface DesempenhoView {
   /** Metrics in "atenção" or "abaixo", worst first. */
   focus: MetricId[];
   toFinish: ToFinish[];
+}
+
+export interface TeamView {
+  month: string;
+  /** One per support member, by name. */
+  people: DesempenhoView[];
+  /** Counts of everyone summed; satisfaction average weighted by the number of answers. */
+  equipe: DesempenhoView;
 }
 
 export interface ViewInputs {
@@ -111,6 +119,33 @@ export interface DesempenhoService {
   onBoard(tickets: WebTicket[]): void;
   /** The logged-in person's numbers; null when not in support (or the register cannot be read). */
   viewFor(email: string): DesempenhoView | null;
+  /** Every support member plus the team total; null unless the login is a manager. */
+  teamView(email: string): TeamView | null;
+}
+
+function sumInputs(all: ViewInputs[], month: string): ViewInputs {
+  const prazos = all.map((i) => i.prazo).filter((p): p is PrazoResult => p !== null);
+  const woots = all.map((i) => i.woot).filter((w): w is WootdeskPersonStats => w !== null);
+  const answers = woots.reduce((n, w) => n + w.csat.total, 0);
+  const weighted = woots.reduce((n, w) => n + (w.csat.avg ?? 0) * w.csat.total, 0);
+  const add = (f: (w: WootdeskPersonStats) => number): number => woots.reduce((n, w) => n + f(w), 0);
+  return {
+    prazo:
+      prazos.length > 0
+        ? { ok: prazos.reduce((n, p) => n + p.ok, 0), total: prazos.reduce((n, p) => n + p.total, 0), concluded: prazos.reduce((n, p) => n + p.concluded, 0), toFinish: [] }
+        : null,
+    reopens: all.some((i) => i.reopens !== null) ? all.reduce((n, i) => n + (i.reopens ?? 0), 0) : null,
+    woot:
+      woots.length > 0
+        ? {
+            firstResponse: { ok: add((w) => w.firstResponse.ok), total: add((w) => w.firstResponse.total) },
+            csat: { good: add((w) => w.csat.good), total: answers, avg: answers > 0 ? Math.round((weighted / answers) * 100) / 100 : null, sent: add((w) => w.csat.sent) },
+          }
+        : null,
+    prazoAt: all[0]?.prazoAt ?? null,
+    wootAt: all[0]?.wootAt ?? null,
+    month,
+  };
 }
 
 const MATCH_MS = 60_000;
@@ -135,6 +170,23 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       tickets.map((t) => ({ id: t.id, agent: t.agent, closed: closed.has(t.stage.toLowerCase()) })),
       mail.receivedAt,
     );
+  }
+
+  function inputsFor(person: Mailbox, at: Date): ViewInputs {
+    const month = spMonth(at);
+    const stored = deps.prazo.get(at);
+    const prazo = stored.receivedAt ? evaluatePrazo(stored.tickets, stored.carryOver, person.name, at, deps.rules) : null;
+    const empty: WootdeskPersonStats = { firstResponse: { ok: 0, total: 0 }, csat: { good: 0, total: 0, avg: null, sent: 0 } };
+    const wootFresh =
+      woot !== null && wootAt !== null && spMonth(new Date(wootAt)) === month && at.getTime() - Date.parse(wootAt) <= (deps.staleAfterMs ?? STALE_MS);
+    return {
+      prazo,
+      reopens: prazo ? deps.reopens.count(person.name, month) : null,
+      woot: wootFresh ? (woot!.get(person.wootdeskName ?? person.name) ?? empty) : null,
+      prazoAt: stored.receivedAt,
+      wootAt: wootFresh ? wootAt : null,
+      month,
+    };
   }
 
   return {
@@ -177,22 +229,28 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         warn('desempenho: cannot read the support register', err);
         return null;
       }
-      if (!person) return null;
+      return person ? buildView(person, inputsFor(person, now())) : null;
+    },
+
+    teamView(email) {
+      let mailboxes: Mailbox[];
+      try {
+        mailboxes = deps.loadMailboxes();
+        if (!isManager(mailboxes, email)) return null;
+      } catch (err) {
+        warn('desempenho: cannot read the support register', err);
+        return null;
+      }
       const at = now();
+      const support = mailboxes.filter((m) => m.suporte).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      const inputs = support.map((m) => inputsFor(m, at));
       const month = spMonth(at);
-      const stored = deps.prazo.get(at);
-      const prazo = stored.receivedAt ? evaluatePrazo(stored.tickets, stored.carryOver, person.name, at, deps.rules) : null;
-      const empty: WootdeskPersonStats = { firstResponse: { ok: 0, total: 0 }, csat: { good: 0, total: 0, avg: null, sent: 0 } };
-      const wootFresh =
-        woot !== null && wootAt !== null && spMonth(new Date(wootAt)) === month && at.getTime() - Date.parse(wootAt) <= (deps.staleAfterMs ?? STALE_MS);
-      return buildView(person, {
-        prazo,
-        reopens: prazo ? deps.reopens.count(person.name, month) : null,
-        woot: wootFresh ? (woot!.get(person.wootdeskName ?? person.name) ?? empty) : null,
-        prazoAt: stored.receivedAt,
-        wootAt: wootFresh ? wootAt : null,
+      const team: Mailbox = { email: '', pass: '', name: 'Equipe', role: 'apoio', suporte: false, gestor: false };
+      return {
         month,
-      });
+        people: support.map((m, i) => buildView(m, inputs[i]!)),
+        equipe: buildView(team, sumInputs(inputs, month)),
+      };
     },
   };
 }

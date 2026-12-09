@@ -52,4 +52,20 @@ describe('TechBar', () => {
     await screen.findByText('rafael@mstiautomacao.com.br');
     expect(screen.queryByRole('link', { name: 'Meu desempenho' })).toBeNull();
   });
+
+  it('shows_team_link_only_for_managers', async () => {
+    f.mockResolvedValue(Response.json({ email: 'kaue@mstiautomacao.com.br', suporte: false, gestor: true }));
+    render(<TechBar current="equipe" />);
+    const link = await screen.findByRole('link', { name: 'Desempenho da equipe' });
+    expect(link.getAttribute('href')).toBe('/painel/equipe');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'Meu desempenho' })).toBeNull();
+  });
+
+  it('support_member_does_not_see_team_link', async () => {
+    f.mockResolvedValue(Response.json({ email: 'victor@mstiautomacao.com.br', suporte: true, gestor: false }));
+    render(<TechBar current="painel" />);
+    await screen.findByRole('link', { name: 'Meu desempenho' });
+    expect(screen.queryByRole('link', { name: 'Desempenho da equipe' })).toBeNull();
+  });
 });

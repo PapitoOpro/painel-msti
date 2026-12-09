@@ -13,6 +13,8 @@ describe('route', () => {
     expect(routeOf('/painel/desempenho')).toBe('desempenho');
     expect(routeOf('/painel/desempenho/')).toBe('desempenho');
     expect(routeOf('/painel/desempenhox')).toBe('portal');
+    expect(routeOf('/painel/equipe')).toBe('equipe');
+    expect(routeOf('/painel/equipe/')).toBe('equipe');
   });
 
   it('next_only_accepts_local_area_paths', () => {

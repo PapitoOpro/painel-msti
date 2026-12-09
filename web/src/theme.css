@@ -253,3 +253,18 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
   .perf__lock { grid-column: 1; }
   .techbar__nav a { padding: 7px 8px; }
 }
+
+/* Desempenho da equipe */
+.team { overflow-x: auto; }
+.team__table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.team__table th, .team__table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.team__table thead th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+.team__table td strong { margin-right: 6px; }
+.team__table .perf__sit { font-size: 0.75rem; }
+.team__name { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.team__name:hover, .team__name[aria-expanded='true'] { text-decoration: underline; }
+.team__name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.team__open { background: rgba(194, 139, 255, 0.06); }
+.team__total th, .team__total td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--line); }
+.team__na, .team__few { color: var(--muted); }
+.team__who { margin: 24px 0 8px; font-size: 1.1rem; }

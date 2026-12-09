@@ -15,6 +15,8 @@ const schema = z.array(
     role: z.enum(['tecnico', 'apoio']).default('tecnico'),
     /** In the support team: sees "Meu desempenho" against the support goals. */
     suporte: z.boolean().default(false),
+    /** Sees "Desempenho da equipe": every support member's numbers. */
+    gestor: z.boolean().default(false),
     /** Agent name in Wootdesk when it differs from the Bom Controle name. */
     wootdeskName: z.string().min(1).optional(),
   }),
@@ -41,4 +43,10 @@ export function loadMailboxes(path: string): Mailbox[] {
 export function supportPerson(mailboxes: Mailbox[], email: string): Mailbox | null {
   const e = email.toLowerCase();
   return mailboxes.find((m) => m.email === e && m.suporte) ?? null;
+}
+
+/** Whether this login may see the whole support team's numbers. */
+export function isManager(mailboxes: Mailbox[], email: string): boolean {
+  const e = email.toLowerCase();
+  return mailboxes.some((m) => m.email === e && m.gestor);
 }

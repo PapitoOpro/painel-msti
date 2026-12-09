@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 
-type Tool = 'painel' | 'ferramentas' | 'desempenho';
+type Tool = 'painel' | 'ferramentas' | 'desempenho' | 'equipe';
 
-const TOOLS: { id: Tool; label: string; href: string; supportOnly?: boolean }[] = [
+const TOOLS: { id: Tool; label: string; href: string; only?: 'suporte' | 'gestor' }[] = [
   { id: 'painel', label: 'Painel', href: '/painel' },
   { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas/' },
-  { id: 'desempenho', label: 'Meu desempenho', href: '/painel/desempenho', supportOnly: true },
+  { id: 'desempenho', label: 'Meu desempenho', href: '/painel/desempenho', only: 'suporte' },
+  { id: 'equipe', label: 'Desempenho da equipe', href: '/painel/equipe', only: 'gestor' },
 ];
 
 interface Props {
@@ -16,13 +17,13 @@ interface Props {
 
 /** Barra comum da área técnica; as Ferramentas (TOTVS) repetem a mesma marcação e classes. */
 export function TechBar({ current, navigate = (url) => location.assign(url) }: Props) {
-  const [me, setMe] = useState<{ email: string; suporte?: boolean } | null>(null);
+  const [me, setMe] = useState<{ email: string; suporte?: boolean; gestor?: boolean } | null>(null);
   const email = me?.email ?? null;
 
   useEffect(() => {
     const ctrl = new AbortController();
     fetch('/auth/me', { signal: ctrl.signal, credentials: 'same-origin' })
-      .then(async (res) => (res.ok ? ((await res.json()) as { email: string; suporte?: boolean }) : null))
+      .then(async (res) => (res.ok ? ((await res.json()) as { email: string; suporte?: boolean; gestor?: boolean }) : null))
       .then(setMe)
       .catch(() => undefined);
     return () => ctrl.abort();
@@ -43,7 +44,7 @@ export function TechBar({ current, navigate = (url) => location.assign(url) }: P
         <span>Área técnica</span>
       </a>
       <div className="techbar__nav">
-        {TOOLS.filter((t) => !t.supportOnly || me?.suporte).map((t) => (
+        {TOOLS.filter((t) => !t.only || me?.[t.only]).map((t) => (
           <a key={t.id} href={t.href} aria-current={t.id === current ? 'page' : undefined}>
             {t.label}
           </a>

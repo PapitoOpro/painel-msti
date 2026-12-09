@@ -161,3 +161,9 @@ export interface DesempenhoView {
   focus: MetricId[];
   toFinish: ToFinish[];
 }
+
+export interface TeamView {
+  month: string;
+  people: DesempenhoView[];
+  equipe: DesempenhoView;
+}

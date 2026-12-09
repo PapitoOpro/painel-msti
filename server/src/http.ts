@@ -3,7 +3,7 @@ import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { registerAuth, type Mailer } from './auth.js';
-import type { DesempenhoView } from './desempenho/service.js';
+import type { DesempenhoView, TeamView } from './desempenho/service.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
 
@@ -16,8 +16,9 @@ export interface ServerDeps {
   webDir?: string;
   messages?: (id: number) => Promise<ChatMessage[]>;
   isSupport?: (email: string) => boolean;
-  /** "Meu desempenho": numbers of the session's own person only; null = not in support. */
-  desempenho?: { viewFor(email: string): DesempenhoView | null };
+  isManager?: (email: string) => boolean;
+  /** "Meu desempenho": numbers of the session's own person only (null = not in support); the team only for managers. */
+  desempenho?: { viewFor(email: string): DesempenhoView | null; teamView(email: string): TeamView | null };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -31,6 +32,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     mailer: deps.mailer,
     secureCookie: deps.secureCookie,
     ...(deps.isSupport ? { isSupport: deps.isSupport } : {}),
+    ...(deps.isManager ? { isManager: deps.isManager } : {}),
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));
@@ -45,6 +47,12 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       const view = desempenho.viewFor(app.sessionEmail(req)!);
       if (!view) return reply.code(403).send({ error: 'forbidden' });
       return view;
+    });
+    app.get('/api/desempenho/equipe', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const team = desempenho.teamView(app.sessionEmail(req)!);
+      if (!team) return reply.code(403).send({ error: 'forbidden' });
+      return team;
     });
   }
 
@@ -99,6 +107,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     app.get('/painel/', shell);
     app.get('/painel/desempenho', shell);
     app.get('/painel/desempenho/', shell);
+    app.get('/painel/equipe', shell);
+    app.get('/painel/equipe/', shell);
   }
 
   return app;

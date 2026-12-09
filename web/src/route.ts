@@ -1,9 +1,10 @@
-export type Route = 'portal' | 'painel' | 'desempenho';
+export type Route = 'portal' | 'painel' | 'desempenho' | 'equipe';
 
 /** O mesmo app atende a página inicial da área técnica (/) e o painel (/painel). */
 export function routeOf(pathname: string): Route {
   if (/^\/painel\/?$/.test(pathname)) return 'painel';
   if (/^\/painel\/desempenho\/?$/.test(pathname)) return 'desempenho';
+  if (/^\/painel\/equipe\/?$/.test(pathname)) return 'equipe';
   return 'portal';
 }
 
