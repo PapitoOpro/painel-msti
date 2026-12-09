@@ -1,7 +1,7 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesempenhoView, MetricView } from '../types';
-import { Desempenho } from './Desempenho';
+import { Desempenho, useDesempenhoApi } from './Desempenho';
 
 const m = (over: Partial<MetricView> & Pick<MetricView, 'id'>): MetricView => ({
   value: 90,
@@ -136,5 +136,22 @@ describe('Desempenho', () => {
     await screen.findByRole('heading', { name: /Meu desempenho/ });
     await new Promise((r) => setTimeout(r, 50));
     expect(f.mock.calls.filter(([u]) => u === '/api/desempenho')).toHaveLength(1);
+  });
+});
+
+describe('useDesempenhoApi', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('failed_resets_after_a_later_successful_load', async () => {
+    const f = vi.fn().mockResolvedValueOnce(new Response(null, { status: 500 })).mockResolvedValue(Response.json({ ok: 1 }));
+    vi.stubGlobal('fetch', f);
+    const { result, rerender } = renderHook(({ n }) => useDesempenhoApi<{ ok: number }>('/api/x', '/painel/x', () => undefined, n), { initialProps: { n: 0 } });
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    rerender({ n: 1 });
+    await waitFor(() => expect(result.current.data).toEqual({ ok: 1 }));
+    expect(result.current.failed).toBe(false);
   });
 });

@@ -195,6 +195,19 @@ describe('http', () => {
     expect(res.statusCode).toBe(403);
   });
 
+  it('put_entregas_500_save_failed_hides_details', async () => {
+    const { app, cookie } = await setup({
+      desempenho: dep({ markDelivery: () => { throw new Error('ENOENT C:\srv\data\coordenacao.json'); } }),
+    });
+    const res = await app.inject({
+      method: 'PUT', url: '/api/desempenho/coordenacao/entregas', headers: { cookie },
+      payload: { mes: '2026-12', entrega: 'relatorio', status: 'cumprida', obs: 'segredo-obs' },
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'save_failed' });
+    expect(res.body).not.toContain('segredo-obs');
+  });
+
   it('put_entregas_400_on_bad_body', async () => {
     const { app, cookie } = await setup({ desempenho: dep({ markDelivery: () => 'ok' }) });
     const bad = [

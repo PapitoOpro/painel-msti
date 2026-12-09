@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -78,7 +78,26 @@ describe('CoordStore', () => {
     expect(warn).toHaveBeenCalled();
     writeFileSync(f, '{"meses": 3}');
     expect(new CoordStore(f).month('2026-12').backlog).toBeNull();
-    expect(readFileSync(f, 'utf8')).toBe('{"meses": 3}');
     warn.mockRestore();
+  });
+
+  it('corrupt_file_is_set_aside_not_destroyed', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const f = file();
+    const dir = join(f, '..');
+    writeFileSync(f, '{"meses": 3}');
+    const m = new CoordStore(f).month('2026-12');
+    expect(m.equipe).toBeNull();
+    const aside = readdirSync(dir).filter((n) => n.startsWith('coordenacao.json.corrupt-'));
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(dir, aside[0]!), 'utf8')).toBe('{"meses": 3}');
+    warn.mockRestore();
+  });
+
+  it('mark_save_failure_rolls_back_memory', () => {
+    const missing = join(mkdtempSync(join(tmpdir(), 'coord-')), 'nao-existe', 'coordenacao.json');
+    const s = new CoordStore(missing);
+    expect(() => s.mark('2026-12', 'relatorio', 'cumprida', 'x', 'socio@msti.com', sp('2026-12-09T10:00:00'))).toThrow();
+    expect(s.month('2026-12').entregas.relatorio).toEqual(pending);
   });
 });

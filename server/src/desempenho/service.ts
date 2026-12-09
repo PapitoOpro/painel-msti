@@ -292,9 +292,10 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         const at = now();
         const { variavel, media } = teamEstimates(deps.loadMailboxes(), at);
         // The last value recorded is the month's final one: a source outage must not erase it.
-        if (media === null) return;
-        const pessoas = Object.fromEntries(Object.entries(variavel).map(([name, e]) => [name, e?.percent ?? null]));
-        deps.coord.recordTeam(spMonth(at), media, pessoas, at);
+        if (media !== null) {
+          const pessoas = Object.fromEntries(Object.entries(variavel).map(([name, e]) => [name, e?.percent ?? null]));
+          deps.coord.recordTeam(spMonth(at), media, pessoas, at);
+        }
       } catch (err) {
         warn('desempenho: cannot record the team average', err);
       }
@@ -359,7 +360,9 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     coordView(email, month) {
       const roles = coordRoles(email);
       if (!roles || (!roles.partner && !roles.coordinator)) return null;
-      const { mailboxes, partner: canMark } = roles;
+      const { mailboxes } = roles;
+      // Nobody measures their own bonus: a coordinator who is also a partner cannot mark.
+      const canMark = roles.partner && !roles.coordinator;
       const at = now();
       const current = spMonth(at);
       const months = [current, previousMonth(current)];
@@ -394,7 +397,8 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
 
     markDelivery(email, input) {
       // Fail closed, and before looking at the input: only partners mark (a coordinator who is also a manager does not).
-      if (!coordRoles(email)?.partner) return 'forbidden';
+      const roles = coordRoles(email);
+      if (!roles?.partner || roles.coordinator) return 'forbidden';
       const at = now();
       const current = spMonth(at);
       if (!validMark(input, [current, previousMonth(current)])) return 'invalid';

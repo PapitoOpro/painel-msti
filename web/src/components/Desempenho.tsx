@@ -115,6 +115,7 @@ export function useDesempenhoApi<T>(url: string, here: string, navigate: (url: s
         if (res.status === 403) return go.current('/painel');
         if (!res.ok) throw new Error(`http ${res.status}`);
         setData((await res.json()) as T);
+        setFailed(false);
       })
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) setFailed(Boolean(err));

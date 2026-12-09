@@ -109,6 +109,15 @@ describe('Coordenacao', () => {
     expect(screen.getByText(/eram 9 no fim de outubro/)).toBeTruthy();
   });
 
+  it('previous_month_backlog_says_end_of_displayed_month', async () => {
+    reply((url) => Response.json(url.includes('mes=2026-11') ? view({ month: '2026-11' }) : view()));
+    render(<Coordenacao navigate={go} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver novembro' }));
+    await screen.findByRole('heading', { name: 'Metas da coordenação · novembro' });
+    expect(screen.getByText(/7 antigos no fim de novembro \(eram 9 no fim de outubro\)/)).toBeTruthy();
+    expect(screen.queryByText(/antigos agora/)).toBeNull();
+  });
+
   it('january_backlog_compares_with_december', async () => {
     reply(() => Response.json(view({ month: '2027-01', months: ['2027-01', '2026-12'] })));
     render(<Coordenacao navigate={go} />);

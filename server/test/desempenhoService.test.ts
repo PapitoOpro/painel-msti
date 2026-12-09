@@ -385,6 +385,14 @@ describe('desempenho service', () => {
     expect(v.entregas.map((e) => e.id)).toEqual(['relatorio', 'treinamentos', 'implantacao', 'backlog']);
   });
 
+  it('coordinator_who_is_also_partner_cannot_mark_own_deliveries', () => {
+    const both: Mailbox = { ...carla, socio: true };
+    const { svc } = service({ mailboxes: [victor, gabriela, rafael, both, marcos] });
+    expect(svc.markDelivery(both.email, { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');
+    expect(svc.coordView(both.email)!.canMark).toBe(false);
+    expect(svc.coordView(marcos.email)!.canMark).toBe(true);
+  });
+
   it('coordinator_cannot_mark', () => {
     const { svc, coord } = service();
     expect(svc.markDelivery('carla@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');

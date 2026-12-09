@@ -25,7 +25,7 @@ interface State {
 }
 
 const deliverySchema = z.object({
-  status: z.enum(['cumprida', 'nao_cumprida', 'pendente']),
+  status: z.enum(DELIVERY_STATUSES),
   obs: z.string(),
   by: z.string().nullable(),
   at: z.string().nullable(),
@@ -70,8 +70,17 @@ export class CoordStore {
   }
 
   mark(month: string, id: DeliveryId, status: DeliveryStatus, obs: string, by: string, at: Date): void {
-    this.ensure(month).entregas[id] = { status, obs, by, at: at.toISOString() };
-    this.save();
+    const entregas = this.ensure(month).entregas;
+    const previous = entregas[id];
+    entregas[id] = { status, obs, by, at: at.toISOString() };
+    try {
+      this.save();
+    } catch (err) {
+      // Memory must not keep a mark that was never persisted.
+      if (previous) entregas[id] = previous;
+      else delete entregas[id];
+      throw err;
+    }
   }
 
   /** A fresh copy of the month: missing deliveries come back as pending. */
@@ -97,6 +106,12 @@ export class CoordStore {
     } catch (err) {
       // never include file content: it may hold delivery notes
       logger.warn({ error: err instanceof Error ? err.name : 'error' }, 'desempenho: unreadable coordination file, starting empty');
+      // Keep the bad file: the next save would otherwise overwrite the partners' marks for good.
+      try {
+        renameSync(this.file, `${this.file}.corrupt-${Date.now()}`);
+      } catch (renameErr) {
+        logger.warn({ error: renameErr instanceof Error ? renameErr.name : 'error' }, 'desempenho: cannot set the unreadable coordination file aside');
+      }
       return { meses: {} };
     }
   }

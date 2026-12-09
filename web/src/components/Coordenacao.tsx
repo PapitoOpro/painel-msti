@@ -25,6 +25,8 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
   const [status, setStatus] = useState(d.status);
   const [obs, setObs] = useState(d.obs);
   const { backlog } = view;
+  const current = view.month === view.months[0];
+  const label = current ? 'antigos agora' : `antigos no fim de ${monthName(view.month)}`;
   return (
     <li className="coord__item">
       <div className="coord__line">
@@ -38,8 +40,8 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
           {backlog.count === null
             ? 'sem dados agora'
             : backlog.previous === null
-              ? `${backlog.count} antigos agora (sem dado do mês anterior)`
-              : `${backlog.count} antigos agora (eram ${backlog.previous} no fim de ${monthName(monthBefore(view.month))})`}
+              ? `${backlog.count} ${label} (sem dado do mês anterior)`
+              : `${backlog.count} ${label} (eram ${backlog.previous} no fim de ${monthName(monthBefore(view.month))})`}
           {backlog.ajuste && ' · mês de ajuste'}
         </small>
       )}
