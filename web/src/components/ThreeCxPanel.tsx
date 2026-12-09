@@ -13,7 +13,7 @@ const dotClass = (status: string): string => (status === 'Disponível' ? 'dot--o
 export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
   return (
     <>
-      <div className="stats">
+      <div className="stats stats--4">
         <Stat label="Chamadas ativas" value={data.activeCalls} />
         <Stat label="Atendidas hoje" value={data.answeredToday ?? '—'} />
         <Stat label="Perdidas hoje" value={data.missedToday ?? '—'} />
