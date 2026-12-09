@@ -5,15 +5,20 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '../src/collectors/bomcontroleMailboxes.js';
 import type { MailReport } from '../src/collectors/bomcontroleReport.js';
 import type { WebTicket } from '../src/collectors/bomcontroleWeb.js';
+import { logger } from '../src/logger.js';
+import { CoordStore } from '../src/desempenho/coordStore.js';
 import type { PrazoResult } from '../src/desempenho/prazo.js';
 import { PrazoStore } from '../src/desempenho/prazoStore.js';
 import { ReopenTracker } from '../src/desempenho/reopens.js';
 import { buildView, createDesempenhoService } from '../src/desempenho/service.js';
+import { estimateVariable, teamAverage } from '../src/desempenho/variavel.js';
 import type { WootdeskPersonStats } from '../src/desempenho/wootdeskStats.js';
 
 const victor: Mailbox = { email: 'victor@mstiautomacao.com.br', pass: '', name: 'Victor', role: 'tecnico', suporte: true, gestor: false };
 const gabriela: Mailbox = { email: 'gabriela@mstiautomacao.com.br', pass: '', name: 'Gabriela Rocha', role: 'tecnico', suporte: true, gestor: false, wootdeskName: 'Gabriela' };
 const rafael: Mailbox = { email: 'rafael@mstiautomacao.com.br', pass: '', name: 'Rafael', role: 'tecnico', suporte: false, gestor: true };
+const carla: Mailbox = { email: 'carla@mstiautomacao.com.br', pass: '', name: 'Carla', role: 'apoio', suporte: false, gestor: true, coordenador: true, socio: false };
+const marcos: Mailbox = { email: 'marcos@mstiautomacao.com.br', pass: '', name: 'Marcos', role: 'apoio', suporte: false, gestor: false, coordenador: false, socio: true };
 const NOW = new Date('2026-12-09T15:00:00-03:00');
 
 const prazo = (over: Partial<PrazoResult> = {}): PrazoResult => ({ ok: 18, total: 20, concluded: 19, toFinish: [], ...over });
@@ -86,17 +91,19 @@ function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?
   });
   const prazoStore = new PrazoStore(join(dir, 'c.json'));
   const reopens = new ReopenTracker(join(dir, 'r.json'));
+  const coord = new CoordStore(join(dir, 'coordenacao.json'));
   const svc = createDesempenhoService({
-    loadMailboxes: () => opts.mailboxes ?? [victor, gabriela, rafael],
+    loadMailboxes: () => opts.mailboxes ?? [victor, gabriela, rafael, carla, marcos],
     fetchCsv,
     prazo: prazoStore,
     reopens,
+    coord,
     woot: wootFn,
     rules: { holidays: [], projectTypes: ['Instalação'] },
     closedStages: ['Feito', 'Pago', 'Fechado'],
     now: opts.now ?? (() => NOW),
   });
-  return { svc, fetchCsv, wootFn, prazoStore, reopens };
+  return { svc, fetchCsv, wootFn, prazoStore, reopens, coord };
 }
 
 describe('desempenho service', () => {
@@ -224,5 +231,184 @@ describe('desempenho service', () => {
     expect(team.equipe.person).toBe('Equipe');
     expect(team.equipe.toFinish).toEqual([]);
     expect(team.equipe.satisfacaoMedia).toBe(4.6);
+  });
+
+  it('team_view_has_estimates_and_average', async () => {
+    const { svc } = service();
+    await svc.refresh();
+    const team = svc.teamView('rafael@mstiautomacao.com.br')!;
+    for (const p of team.people) expect(team.variavel[p.person]).toEqual(estimateVariable(p));
+    expect(team.variavel['Victor']).not.toBeNull();
+    expect(Object.keys(team.variavel).sort()).toEqual(['Gabriela Rocha', 'Victor']);
+    expect(team.mediaVariavel).toBe(teamAverage(Object.values(team.variavel)));
+    expect(team.mediaVariavel).not.toBeNull();
+  });
+
+  it('technician_view_has_no_estimate', async () => {
+    const { svc } = service();
+    await svc.refresh();
+    const v = svc.viewFor('victor@mstiautomacao.com.br')!;
+    expect(v).not.toHaveProperty('variavel');
+    expect(v).not.toHaveProperty('mediaVariavel');
+  });
+
+  it('refresh_records_team_average_for_the_month', async () => {
+    const { svc, coord } = service();
+    await svc.refresh();
+    const team = svc.teamView('rafael@mstiautomacao.com.br')!;
+    const equipe = coord.month('2026-12').equipe!;
+    expect(equipe.media).toBe(team.mediaVariavel);
+    expect(equipe.pessoas).toEqual({ 'Gabriela Rocha': team.variavel['Gabriela Rocha']!.percent, Victor: team.variavel['Victor']!.percent });
+    expect(equipe.at).toBe(NOW.toISOString());
+  });
+
+  it('team_average_is_null_when_wootdesk_is_down', async () => {
+    const { svc, coord } = service({ wootFail: true });
+    await svc.refresh();
+    const team = svc.teamView('rafael@mstiautomacao.com.br')!;
+    expect(team.variavel).toEqual({ 'Gabriela Rocha': null, Victor: null });
+    expect(team.mediaVariavel).toBeNull();
+    expect(coord.month('2026-12').equipe!.media).toBeNull();
+    expect(svc.coordView('carla@mstiautomacao.com.br')!.estimativa).toBeNull();
+  });
+
+  it('coord_write_failure_does_not_break_refresh', async () => {
+    const { svc, coord } = service();
+    vi.spyOn(coord, 'recordTeam').mockImplementation(() => {
+      throw new Error('EACCES');
+    });
+    await expect(svc.refresh()).resolves.toBeUndefined();
+    expect(svc.viewFor('victor@mstiautomacao.com.br')!.metrics.find((m) => m.id === 'primeiraResposta')!.available).toBe(true);
+  });
+
+  it('board_records_backlog_even_without_matching_ids', async () => {
+    const s = service();
+    await s.svc.refresh();
+    const observe = vi.spyOn(s.reopens, 'observe');
+    const board = (id: number, stage: string, openedAt: string): WebTicket => ({ id, agent: 'Victor', stage, openedAt, updatedAt: openedAt });
+    s.svc.onBoard([
+      board(77, 'Fazer', '2026-11-20T09:00:00-03:00'),
+      board(78, 'Fazer', '2026-12-08T09:00:00-03:00'),
+      board(79, 'Feito', '2026-11-20T09:00:00-03:00'),
+    ]);
+    expect(observe).not.toHaveBeenCalled();
+    expect(s.coord.month('2026-12').backlog).toEqual({ count: 1, at: NOW.toISOString() });
+  });
+
+  it('board_backlog_skips_report_projects', async () => {
+    const projeto = row(5, false).replace(/;Suporte PDV$/, ';Instalação');
+    const s = service({ csv: { receivedAt: new Date('2026-12-09T10:00:00Z'), csv: csvOf([projeto, row(6, false)]) } });
+    await s.svc.refresh();
+    const opened = new Date('2026-12-01T09:00:00-03:00').toISOString();
+    s.svc.onBoard([5, 6].map((id) => ({ id, agent: 'Victor', stage: 'Fazendo', openedAt: opened, updatedAt: opened })));
+    expect(s.coord.month('2026-12').backlog!.count).toBe(1);
+  });
+
+  it('coord_view_forbidden_for_others', async () => {
+    const { svc } = service();
+    await svc.refresh();
+    expect(svc.coordView('victor@mstiautomacao.com.br')).toBeNull();
+    expect(svc.coordView('rafael@mstiautomacao.com.br')).toBeNull();
+    expect(svc.coordView('ninguem@mstiautomacao.com.br')).toBeNull();
+    expect(svc.coordView('carla@mstiautomacao.com.br')).not.toBeNull();
+    expect(svc.coordView('marcos@mstiautomacao.com.br')).not.toBeNull();
+  });
+
+  it('coord_fails_closed_when_register_unreadable', () => {
+    const { svc } = service({
+      mailboxes: new Proxy([], {
+        get() {
+          throw new Error('cannot read mailboxes file');
+        },
+      }),
+    });
+    expect(svc.coordView('marcos@mstiautomacao.com.br')).toBeNull();
+    expect(svc.markDelivery('marcos@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');
+  });
+
+  it('coord_view_previous_month_uses_recorded_average', async () => {
+    let clock = new Date('2026-11-30T23:55:00-03:00');
+    const s = service({ now: () => clock });
+    await s.svc.refresh();
+    const recorded = s.coord.month('2026-11').equipe!;
+    expect(recorded.media).not.toBeNull();
+    clock = new Date('2026-12-01T00:05:00-03:00');
+    const atual = s.svc.coordView('marcos@mstiautomacao.com.br')!;
+    expect(atual.months).toEqual(['2026-12', '2026-11']);
+    expect(atual.month).toBe('2026-12');
+    expect(atual.equipe).toEqual({ media: null, at: clock.toISOString() });
+    const anterior = s.svc.coordView('marcos@mstiautomacao.com.br', '2026-11')!;
+    expect(anterior.month).toBe('2026-11');
+    expect(anterior.equipe).toEqual({ media: recorded.media, at: recorded.at });
+  });
+
+  it('coord_view_other_month_falls_back_to_current', async () => {
+    const { svc } = service();
+    expect(svc.coordView('marcos@mstiautomacao.com.br', '2026-10')!.month).toBe('2026-12');
+    expect(svc.coordView('marcos@mstiautomacao.com.br', 'lixo')!.month).toBe('2026-12');
+  });
+
+  it('estimate_counts_only_fulfilled_deliveries', () => {
+    const { svc, coord } = service();
+    const at = new Date('2026-11-30T20:00:00-03:00');
+    coord.recordTeam('2026-11', 80, {}, at);
+    coord.mark('2026-11', 'relatorio', 'cumprida', '', marcos.email, at);
+    coord.mark('2026-11', 'treinamentos', 'cumprida', '', marcos.email, at);
+    coord.mark('2026-11', 'implantacao', 'nao_cumprida', '', marcos.email, at);
+    const v = svc.coordView('carla@mstiautomacao.com.br', '2026-11')!;
+    expect(v.estimativa).toBe(65);
+    expect(v.pendente).toBe(12.5);
+    expect(v.entregas.map((e) => e.id)).toEqual(['relatorio', 'treinamentos', 'implantacao', 'backlog']);
+  });
+
+  it('coordinator_cannot_mark', () => {
+    const { svc, coord } = service();
+    expect(svc.markDelivery('carla@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');
+    expect(svc.markDelivery('rafael@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');
+    // Not a partner: forbidden even with invalid input.
+    expect(svc.markDelivery('carla@mstiautomacao.com.br', { month: '1999-01', id: 'x' as never, status: 'x' as never, obs: '' })).toBe('forbidden');
+    expect(coord.month('2026-12').entregas.relatorio.status).toBe('pendente');
+    expect(svc.coordView('carla@mstiautomacao.com.br')!.canMark).toBe(false);
+  });
+
+  it('partner_marks_and_name_is_shown', () => {
+    const { svc, coord } = service();
+    const info = vi.spyOn(logger, 'info');
+    const segredo = 'texto que nunca vai para o log';
+    expect(svc.markDelivery('Marcos@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: `  ${segredo}  ` })).toBe('ok');
+    expect(info).toHaveBeenCalledWith({ by: 'marcos@mstiautomacao.com.br', month: '2026-12', id: 'relatorio', status: 'cumprida' }, expect.any(String));
+    expect(JSON.stringify(info.mock.calls)).not.toContain(segredo);
+    info.mockRestore();
+    coord.mark('2026-12', 'treinamentos', 'nao_cumprida', '', 'antigo@mstiautomacao.com.br', NOW);
+    const v = svc.coordView('carla@mstiautomacao.com.br')!;
+    expect(v.entregas[0]).toEqual({ id: 'relatorio', status: 'cumprida', obs: segredo, by: 'Marcos', at: NOW.toISOString() });
+    expect(v.entregas[1]!.by).toBe('antigo@mstiautomacao.com.br');
+    expect(v.entregas[2]).toEqual({ id: 'implantacao', status: 'pendente', obs: '', by: null, at: null });
+    expect(svc.coordView('marcos@mstiautomacao.com.br')!.canMark).toBe(true);
+  });
+
+  it('invalid_marks_are_rejected', () => {
+    const { svc, coord } = service();
+    const mark = (over: Record<string, unknown>) =>
+      svc.markDelivery('marcos@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '', ...over } as never);
+    expect(mark({ month: '2026-10' })).toBe('invalid');
+    expect(mark({ obs: 'a'.repeat(201) })).toBe('invalid');
+    expect(mark({ status: 'x' })).toBe('invalid');
+    expect(mark({ id: 'x' })).toBe('invalid');
+    expect(mark({ obs: 'linha\noutra' })).toBe('invalid');
+    expect(mark({ obs: 'linha\routra' })).toBe('invalid');
+    expect(coord.month('2026-12').entregas.relatorio.status).toBe('pendente');
+    expect(mark({ month: '2026-11', obs: 'a'.repeat(200) })).toBe('ok');
+  });
+
+  it('january_backlog_is_adjustment', () => {
+    const { svc, coord } = service({ now: () => new Date('2027-01-10T12:00:00-03:00') });
+    coord.recordBacklog('2026-12', 5, new Date('2026-12-31T20:00:00-03:00'));
+    coord.recordBacklog('2027-01', 3, new Date('2027-01-10T11:00:00-03:00'));
+    const jan = svc.coordView('marcos@mstiautomacao.com.br')!;
+    expect(jan.months).toEqual(['2027-01', '2026-12']);
+    expect(jan.backlog).toEqual({ count: 3, at: new Date('2027-01-10T11:00:00-03:00').toISOString(), previous: 5, ajuste: true });
+    const dez = svc.coordView('marcos@mstiautomacao.com.br', '2026-12')!;
+    expect(dez.backlog).toEqual({ count: 5, at: new Date('2026-12-31T20:00:00-03:00').toISOString(), previous: null, ajuste: false });
   });
 });

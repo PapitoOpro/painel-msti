@@ -10,6 +10,7 @@ import { isManager, loadMailboxes, supportPerson } from './collectors/bomcontrol
 import { createImapSync } from './collectors/bomcontroleMail.js';
 import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
 import { createWebTicketFetcher, type WebTicketFetcher } from './collectors/bomcontroleWeb.js';
+import { CoordStore } from './desempenho/coordStore.js';
 import { PrazoStore } from './desempenho/prazoStore.js';
 import { isPrazoReport } from './desempenho/prazoCsv.js';
 import { ReopenTracker } from './desempenho/reopens.js';
@@ -34,6 +35,7 @@ const desempenho = createDesempenhoService({
   fetchCsv: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender, { subject: '[BomControle]', encoding: 'utf-8', accept: isPrazoReport }),
   prazo: new PrazoStore(join(config.dataDir, 'desempenho-chamados.json')),
   reopens: new ReopenTracker(join(config.dataDir, 'desempenho-reaberturas.json')),
+  coord: new CoordStore(join(config.dataDir, 'coordenacao.json')),
   woot: createWootdeskStats(config.wootdesk, config.sla.holidays),
   rules: { holidays: config.sla.holidays, projectTypes: config.desempenho.projectTypes },
   closedStages: config.bomcontrole.closedStages,

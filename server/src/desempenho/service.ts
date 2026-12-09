@@ -1,12 +1,15 @@
-import { isManager, supportPerson, type Mailbox } from '../collectors/bomcontroleMailboxes.js';
+import { isCoordinator, isManager, isPartner, supportPerson, type Mailbox } from '../collectors/bomcontroleMailboxes.js';
 import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
-import { evaluatePrazo, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
+import { countBacklog } from './backlog.js';
+import { DELIVERY_IDS, type CoordStore, type DeliveryId, type DeliveryStatus } from './coordStore.js';
+import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
 import type { PrazoStore } from './prazoStore.js';
 import type { ReopenTracker } from './reopens.js';
 import { MIN_CASES, ratio, situation, type Situation } from './status.js';
+import { estimateVariable, teamAverage, type VariableEstimate } from './variavel.js';
 import type { WootdeskPersonStats, WootdeskStatsFetcher } from './wootdeskStats.js';
 
 export type MetricId = 'prazo' | 'reabertura' | 'primeiraResposta' | 'satisfacao' | 'respondidas';
@@ -42,6 +45,39 @@ export interface TeamView {
   people: DesempenhoView[];
   /** Counts of everyone summed; satisfaction average weighted by the number of answers. */
   equipe: DesempenhoView;
+  /** Estimated variable per support member, by name; null = "sem dados agora". */
+  variavel: Record<string, VariableEstimate | null>;
+  /** Average of the estimates that exist; null when none. */
+  mediaVariavel: number | null;
+}
+
+export interface DeliveryView {
+  id: DeliveryId;
+  status: DeliveryStatus;
+  obs: string;
+  /** Partner's name from the register (the e-mail when no longer listed). */
+  by: string | null;
+  at: string | null;
+}
+
+export interface CoordView {
+  month: string;
+  /** [current, previous]. */
+  months: string[];
+  equipe: { media: number | null; at: string | null };
+  /** In DELIVERY_IDS order. */
+  entregas: DeliveryView[];
+  backlog: { count: number | null; at: string | null; previous: number | null; ajuste: boolean };
+  estimativa: number | null;
+  pendente: number;
+  canMark: boolean;
+}
+
+export interface MarkInput {
+  month: string;
+  id: DeliveryId;
+  status: DeliveryStatus;
+  obs: string;
 }
 
 export interface ViewInputs {
@@ -105,6 +141,7 @@ export interface DesempenhoDeps {
   fetchCsv: ReportFetcher;
   prazo: PrazoStore;
   reopens: ReopenTracker;
+  coord: CoordStore;
   woot: WootdeskStatsFetcher;
   rules: PrazoRules;
   closedStages: string[];
@@ -121,6 +158,10 @@ export interface DesempenhoService {
   viewFor(email: string): DesempenhoView | null;
   /** Every support member plus the team total; null unless the login is a manager. */
   teamView(email: string): TeamView | null;
+  /** Coordinator goals; null unless the login is the coordinator or a partner. Other months fall back to the current one. */
+  coordView(email: string, month?: string): CoordView | null;
+  /** Only partners mark deliveries, for the current or previous month. */
+  markDelivery(email: string, input: MarkInput): 'ok' | 'forbidden' | 'invalid';
 }
 
 function sumInputs(all: ViewInputs[], month: string): ViewInputs {
@@ -150,6 +191,27 @@ function sumInputs(all: ViewInputs[], month: string): ViewInputs {
 
 const MATCH_MS = 60_000;
 const STALE_MS = 30 * 60_000;
+const OBS_MAX = 200;
+const COORD_TEAM_WEIGHT = 0.5;
+const DELIVERY_PCT = 12.5;
+const STATUSES: readonly string[] = ['cumprida', 'nao_cumprida', 'pendente'];
+
+/** "2027-01" → "2026-12". */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+function validMark(input: MarkInput, months: string[]): boolean {
+  return (
+    months.includes(input.month) &&
+    (DELIVERY_IDS as readonly string[]).includes(input.id) &&
+    STATUSES.includes(input.status) &&
+    typeof input.obs === 'string' &&
+    input.obs.length <= OBS_MAX &&
+    !/[\r\n]/.test(input.obs)
+  );
+}
 
 export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService {
   const now = deps.now ?? (() => new Date());
@@ -189,6 +251,30 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     };
   }
 
+  /** Support members' views and estimated variable at `at`; shared by the team screen, the archive and the coordinator. */
+  function teamEstimates(
+    mailboxes: Mailbox[],
+    at: Date,
+  ): { inputs: ViewInputs[]; people: DesempenhoView[]; variavel: Record<string, VariableEstimate | null>; media: number | null } {
+    const support = mailboxes.filter((m) => m.suporte).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const inputs = support.map((m) => inputsFor(m, at));
+    const people = support.map((m, i) => buildView(m, inputs[i]!));
+    const variavel: Record<string, VariableEstimate | null> = {};
+    for (const v of people) variavel[v.person] = estimateVariable(v);
+    return { inputs, people, variavel, media: teamAverage(Object.values(variavel)) };
+  }
+
+  /** The register and this login's coordination roles; null when the register cannot be read (callers fail closed). */
+  function coordRoles(email: string): { mailboxes: Mailbox[]; partner: boolean; coordinator: boolean } | null {
+    try {
+      const mailboxes = deps.loadMailboxes();
+      return { mailboxes, partner: isPartner(mailboxes, email), coordinator: isCoordinator(mailboxes, email) };
+    } catch (err) {
+      warn('desempenho: cannot read the support register', err);
+      return null;
+    }
+  }
+
   return {
     async refresh() {
       try {
@@ -202,11 +288,25 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       } catch (err) {
         warn('desempenho: wootdesk stats failed', err);
       }
+      try {
+        const at = now();
+        const { variavel, media } = teamEstimates(deps.loadMailboxes(), at);
+        const pessoas = Object.fromEntries(Object.entries(variavel).map(([name, e]) => [name, e?.percent ?? null]));
+        deps.coord.recordTeam(spMonth(at), media, pessoas, at);
+      } catch (err) {
+        warn('desempenho: cannot record the team average', err);
+      }
     },
 
     onBoard(tickets) {
       const at = now();
       const { tickets: month, carryOver } = deps.prazo.get(at);
+      try {
+        const projectIds = new Set([...carryOver, ...month].filter((t) => isProject(t.type, deps.rules.projectTypes)).map((t) => t.id));
+        deps.coord.recordBacklog(spMonth(at), countBacklog(tickets, projectIds, deps.closedStages, at), at);
+      } catch (err) {
+        warn('desempenho: cannot record the backlog', err);
+      }
       const known = new Map<number, PrazoTicket>([...carryOver, ...month].map((t) => [t.id, t]));
       // The board's ticket id is trusted as the report's CodigoTicket only when the opening time matches too.
       const same = tickets.filter((b) => {
@@ -242,15 +342,69 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         return null;
       }
       const at = now();
-      const support = mailboxes.filter((m) => m.suporte).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-      const inputs = support.map((m) => inputsFor(m, at));
+      const { inputs, people, variavel, media } = teamEstimates(mailboxes, at);
       const month = spMonth(at);
       const team: Mailbox = { email: '', pass: '', name: 'Equipe', role: 'apoio', suporte: false, gestor: false, coordenador: false, socio: false };
       return {
         month,
-        people: support.map((m, i) => buildView(m, inputs[i]!)),
+        people,
         equipe: buildView(team, sumInputs(inputs, month)),
+        variavel,
+        mediaVariavel: media,
       };
+    },
+
+    coordView(email, month) {
+      const roles = coordRoles(email);
+      if (!roles || (!roles.partner && !roles.coordinator)) return null;
+      const { mailboxes, partner: canMark } = roles;
+      const at = now();
+      const current = spMonth(at);
+      const months = [current, previousMonth(current)];
+      const shown = month !== undefined && months.includes(month) ? month : current;
+      const stored = deps.coord.month(shown);
+      const equipe =
+        shown === current
+          ? { media: teamEstimates(mailboxes, at).media, at: at.toISOString() }
+          : { media: stored.equipe?.media ?? null, at: stored.equipe?.at ?? null };
+      const nameOf = (by: string): string => mailboxes.find((m) => m.email === by.toLowerCase())?.name ?? by;
+      const entregas = DELIVERY_IDS.map((id): DeliveryView => {
+        const d = stored.entregas[id];
+        return { id, status: d.status, obs: d.obs, by: d.by === null ? null : nameOf(d.by), at: d.at };
+      });
+      const count = (s: DeliveryStatus): number => entregas.filter((e) => e.status === s).length;
+      return {
+        month: shown,
+        months,
+        equipe,
+        entregas,
+        backlog: {
+          count: stored.backlog?.count ?? null,
+          at: stored.backlog?.at ?? null,
+          previous: deps.coord.month(previousMonth(shown)).backlog?.count ?? null,
+          ajuste: shown.endsWith('-01'),
+        },
+        estimativa: equipe.media === null ? null : round1(COORD_TEAM_WEIGHT * equipe.media + DELIVERY_PCT * count('cumprida')),
+        pendente: round1(DELIVERY_PCT * count('pendente')),
+        canMark,
+      };
+    },
+
+    markDelivery(email, input) {
+      // Fail closed, and before looking at the input: only partners mark (a coordinator who is also a manager does not).
+      if (!coordRoles(email)?.partner) return 'forbidden';
+      const at = now();
+      const current = spMonth(at);
+      if (!validMark(input, [current, previousMonth(current)])) return 'invalid';
+      const by = email.toLowerCase();
+      try {
+        deps.coord.mark(input.month, input.id, input.status, input.obs.trim(), by, at);
+      } catch (err) {
+        warn('desempenho: cannot save the coordination file', err);
+      }
+      // Never the note: it is free text.
+      logger.info({ by, month: input.month, id: input.id, status: input.status }, 'desempenho: delivery marked');
+      return 'ok';
     },
   };
 }
