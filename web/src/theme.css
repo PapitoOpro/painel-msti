@@ -51,7 +51,7 @@ button:hover { border-color: var(--accent); }
 .stats { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
 .stats--4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 600px) { .stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.stat { display: grid; }
+.stat { display: grid; align-content: start; }
 .stat__value { font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .stat__label { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
 .list { list-style: none; margin: 0 0 12px; padding: 0; }
