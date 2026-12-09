@@ -30,7 +30,21 @@ const person = (name: string, over: Partial<DesempenhoView> = {}): DesempenhoVie
   toFinish: [{ id: 4512, priority: 'Critica', overdueMin: 1080, dueToday: false }],
   ...over,
 });
-const team: TeamView = { month: '2026-12', people: [person('Gabriela Rocha'), person('Victor')], equipe: person('Equipe', { toFinish: [], focus: [] }) };
+const team: TeamView = { month: '2026-12', people: [person('Gabriela Rocha'), person('Victor')], equipe: person('Equipe', { toFinish: [], focus: [] }),
+  variavel: {
+    'Gabriela Rocha': { percent: 62.5, pillars: [] },
+    Victor: {
+      percent: 80,
+      pillars: [
+        { id: 'chamados', weight: 35, paid: 50, fewCases: false, pending: false, locked: false },
+        { id: 'satisfacao', weight: 30, paid: 100, fewCases: true, pending: false, locked: false },
+        { id: 'atendimento', weight: 25, paid: 0, fewCases: false, pending: false, locked: true },
+        { id: 'qualidade', weight: 10, paid: 100, fewCases: false, pending: true, locked: false },
+      ],
+    },
+  },
+  mediaVariavel: 71.3,
+};
 
 describe('Equipe', () => {
   let f: ReturnType<typeof vi.fn>;
@@ -66,6 +80,27 @@ describe('Equipe', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Victor' }));
     expect(screen.getByRole('heading', { name: 'Victor' })).toBeTruthy();
     expect(screen.getByText(/Para terminar:/).parentElement!.textContent).toContain('#4512 Crítica, 2 dias úteis atrasado');
+  });
+
+  it('shows_variable_estimate_column_and_team_average', async () => {
+    reply(() => Response.json({ ...team, variavel: { ...team.variavel, Victor: null } }));
+    render(<Equipe navigate={go} />);
+    await screen.findByRole('columnheader', { name: 'Variável (estim.)' });
+    const rows = screen.getAllByRole('row').slice(1);
+    const last = (i: number) => rows[i]!.querySelector('td:last-child')!.textContent;
+    expect(last(0)).toBe('63%');
+    expect(last(1)).toBe('—');
+    expect(last(2)).toBe('71%');
+  });
+
+  it('detail_lists_pillars_with_quality_pending', async () => {
+    reply(() => Response.json(team));
+    render(<Equipe navigate={go} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Victor' }));
+    expect(screen.getByText('Chamados (35%) paga 50%')).toBeTruthy();
+    expect(screen.getByText('Satisfação (30%) paga 100% · poucos casos')).toBeTruthy();
+    expect(screen.getByText('Atendimento (25%) paga 0% · trava de qualidade')).toBeTruthy();
+    expect(screen.getByText('Qualidade e rotina (10%) paga 100% · aguardando avaliação do gestor')).toBeTruthy();
   });
 
   it('401_redirects_to_login_with_next', async () => {

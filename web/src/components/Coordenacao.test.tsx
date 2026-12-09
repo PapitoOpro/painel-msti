@@ -1,0 +1,122 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CoordView } from '../types';
+import { Coordenacao } from './Coordenacao';
+
+const view = (over: Partial<CoordView> = {}): CoordView => ({
+  month: '2026-12',
+  months: ['2026-12', '2026-11'],
+  equipe: { media: 71.3, at: '2026-12-09T10:00:00.000Z' },
+  entregas: [
+    { id: 'relatorio', status: 'cumprida', obs: 'Enviado dia 5', by: 'Rafael', at: '2026-12-08T15:00:00.000Z' },
+    { id: 'treinamentos', status: 'pendente', obs: '', by: null, at: null },
+    { id: 'implantacao', status: 'nao_cumprida', obs: '', by: 'Rafael', at: '2026-12-08T15:00:00.000Z' },
+    { id: 'backlog', status: 'pendente', obs: '', by: null, at: null },
+  ],
+  backlog: { count: 7, at: null, previous: 9, ajuste: false },
+  estimativa: 47.8,
+  pendente: 25,
+  canMark: false,
+  ...over,
+});
+
+describe('Coordenacao', () => {
+  let f: ReturnType<typeof vi.fn>;
+  let go: ReturnType<typeof vi.fn<(url: string) => void>>;
+  beforeEach(() => {
+    f = vi.fn();
+    go = vi.fn<(url: string) => void>();
+    vi.stubGlobal('fetch', f);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  const reply = (api: (url: string, init?: RequestInit) => Response) =>
+    f.mockImplementation(async (url: string, init?: RequestInit) => (url === '/auth/me' ? Response.json({ email: 'x@mstiautomacao.com.br', coordenador: true }) : api(url, init)));
+
+  it('shows_estimate_pending_and_deliveries', async () => {
+    reply(() => Response.json(view()));
+    render(<Coordenacao navigate={go} />);
+    await screen.findByRole('heading', { name: 'Metas da coordenação · dezembro' });
+    expect(screen.getByText('estimativa: 48% do variável')).toBeTruthy();
+    expect(screen.getByText('+ até 25% em entregas pendentes')).toBeTruthy();
+    expect(screen.getByText(/Fatia da equipe \(50%\) · média do time 71%/)).toBeTruthy();
+    expect(screen.getByText('Relatório mensal (12,5%)')).toBeTruthy();
+    expect(screen.getByText('✔ cumprida')).toBeTruthy();
+    expect(screen.getByText('✘ não cumprida')).toBeTruthy();
+    expect(screen.getAllByText('· Rafael, 08/12')).toHaveLength(2);
+    expect(screen.getByText(/7 antigos agora \(eram 9 no fim de novembro\)/)).toBeTruthy();
+    expect(screen.getByText(/Estimativa, não é o cálculo oficial/)).toBeTruthy();
+  });
+
+  it('shows_no_data_and_adjustment_month', async () => {
+    reply(() => Response.json(view({ estimativa: null, pendente: 0, backlog: { count: 7, at: null, previous: null, ajuste: true } })));
+    render(<Coordenacao navigate={go} />);
+    await screen.findByText('sem dados agora');
+    expect(screen.queryByText(/em entregas pendentes/)).toBeNull();
+    expect(screen.getByText(/sem dado do mês anterior/)).toBeTruthy();
+    expect(screen.getByText(/mês de ajuste/)).toBeTruthy();
+  });
+
+  it('coordinator_has_no_mark_buttons', async () => {
+    reply(() => Response.json(view()));
+    render(<Coordenacao navigate={go} />);
+    await screen.findByText('Relatório mensal (12,5%)');
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('partner_marks_delivery_with_put_and_reloads', async () => {
+    reply((_url, init) => (init?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(view({ canMark: true }))));
+    render(<Coordenacao navigate={go} />);
+    await screen.findByText('Treinamentos da equipe (12,5%)');
+    const row = screen.getByText('Treinamentos da equipe (12,5%)').closest('li')!;
+    const [cumprida] = Array.from(row.querySelectorAll('button')).filter((b) => b.textContent === '✔ cumprida');
+    expect(row.querySelector('button[aria-pressed="true"]')!.textContent).toBe('pendente');
+    fireEvent.click(cumprida!);
+    fireEvent.change(row.querySelector('input')!, { target: { value: 'Feito' } });
+    fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar')!);
+    await waitFor(() => expect(f.mock.calls.filter(([u]) => u === '/api/desempenho/coordenacao')).toHaveLength(2));
+    const put = f.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect(put[0]).toBe('/api/desempenho/coordenacao/entregas');
+    expect(JSON.parse(put[1].body)).toEqual({ mes: '2026-12', entrega: 'treinamentos', status: 'cumprida', obs: 'Feito' });
+  });
+
+  it('save_failure_shows_message_and_keeps_screen', async () => {
+    reply((_url, init) => (init?.method === 'PUT' ? new Response(null, { status: 403 }) : Response.json(view({ canMark: true }))));
+    render(<Coordenacao navigate={go} />);
+    const row = (await screen.findByText('Treinamentos da equipe (12,5%)')).closest('li')!;
+    fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar')!);
+    expect(await screen.findByText('Não foi possível salvar. Tente de novo.')).toBeTruthy();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('switches_to_previous_month', async () => {
+    reply((url) => Response.json(url.includes('mes=2026-11') ? view({ month: '2026-11', months: ['2026-12', '2026-11'] }) : view()));
+    render(<Coordenacao navigate={go} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver novembro' }));
+    await screen.findByRole('heading', { name: 'Metas da coordenação · novembro' });
+    expect(f).toHaveBeenCalledWith('/api/desempenho/coordenacao?mes=2026-11', expect.anything());
+    expect(screen.getByRole('button', { name: 'Ver dezembro' })).toBeTruthy();
+  });
+
+  it('obs_is_rendered_as_text', async () => {
+    const v = view();
+    v.entregas[0]!.obs = '<b>x</b>';
+    reply(() => Response.json(v));
+    render(<Coordenacao navigate={go} />);
+    expect(await screen.findByText('<b>x</b>')).toBeTruthy();
+    expect(document.querySelector('.coord__obs b')).toBeNull();
+  });
+
+  it('redirects_on_401_and_403', async () => {
+    reply(() => new Response(null, { status: 401 }));
+    const first = render(<Coordenacao navigate={go} />);
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/?next=/painel/coordenacao'));
+    first.unmount();
+    reply(() => new Response(null, { status: 403 }));
+    render(<Coordenacao navigate={go} />);
+    await waitFor(() => expect(go).toHaveBeenCalledWith('/painel'));
+  });
+});

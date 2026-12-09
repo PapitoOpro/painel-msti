@@ -166,4 +166,47 @@ export interface TeamView {
   month: string;
   people: DesempenhoView[];
   equipe: DesempenhoView;
+  /** Estimated variable per person name; null = "sem dados agora". */
+  variavel: Record<string, VariableEstimate | null>;
+  mediaVariavel: number | null;
+}
+
+export type PillarId = 'chamados' | 'satisfacao' | 'atendimento' | 'qualidade';
+
+export interface PillarView {
+  id: PillarId;
+  weight: number;
+  paid: number;
+  fewCases: boolean;
+  pending: boolean;
+  locked: boolean;
+}
+
+export interface VariableEstimate {
+  percent: number;
+  pillars: PillarView[];
+}
+
+export type DeliveryId = 'relatorio' | 'treinamentos' | 'implantacao' | 'backlog';
+export type DeliveryStatus = 'cumprida' | 'nao_cumprida' | 'pendente';
+
+export interface DeliveryView {
+  id: DeliveryId;
+  status: DeliveryStatus;
+  obs: string;
+  by: string | null;
+  at: string | null;
+}
+
+/** Same shape as the server's CoordView (server/src/desempenho/service.ts). */
+export interface CoordView {
+  month: string;
+  /** [current, previous]. */
+  months: string[];
+  equipe: { media: number | null; at: string | null };
+  entregas: DeliveryView[];
+  backlog: { count: number | null; at: string | null; previous: number | null; ajuste: boolean };
+  estimativa: number | null;
+  pendente: number;
+  canMark: boolean;
 }

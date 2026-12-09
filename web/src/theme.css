@@ -268,3 +268,23 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .team__total th, .team__total td { font-weight: 600; border-bottom: 0; border-top: 2px solid var(--line); }
 .team__na, .team__few { color: var(--muted); }
 .team__who { margin: 24px 0 8px; font-size: 1.1rem; }
+
+/* Variável estimado (equipe) e metas da coordenação */
+.team__pillars { margin: 12px 0 0; padding-left: 20px; color: var(--muted); }
+.coord__head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 12px; }
+.coord__est { font-size: 1.15rem; font-weight: 600; }
+.coord__pending { color: var(--muted); }
+.coord__list { list-style: none; margin: 12px 0 0; padding: 0; }
+.coord__item { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.coord__line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.coord__name { font-weight: 600; }
+.coord__status--cumprida { color: #4be3a0; }
+.coord__status--nao_cumprida { color: #ff8f93; }
+.coord__status--pendente, .coord__meta { color: var(--muted); }
+.coord__obs { margin: 0; overflow-wrap: anywhere; }
+.coord__form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.coord__form input[type='text'] { flex: 1 1 200px; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; font: inherit; }
+.coord__form button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.coord__error { color: #ff8f93; margin: 8px 0 0; }
+:root[data-theme='light'] .coord__status--cumprida { color: #1a7f52; }
+:root[data-theme='light'] .coord__status--nao_cumprida { color: #a51d2d; }

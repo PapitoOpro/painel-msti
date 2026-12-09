@@ -1,7 +1,14 @@
 import { useState } from 'react';
-import type { DesempenhoView, MetricView, TeamView } from '../types';
+import type { DesempenhoView, MetricView, PillarId, PillarView, TeamView } from '../types';
 import { LABEL, LOAD_FAILED, PerfCard, SITUATION, monthName, updatedText, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
+
+const PILLAR: Record<PillarId, string> = { chamados: 'Chamados', satisfacao: 'Satisfação', atendimento: 'Atendimento', qualidade: 'Qualidade e rotina' };
+
+function pillarText(p: PillarView): string {
+  const note = p.locked ? 'trava de qualidade' : p.pending ? 'aguardando avaliação do gestor' : p.fewCases ? 'poucos casos' : '';
+  return `${PILLAR[p.id]} (${p.weight}%) paga ${p.paid}%${note ? ` · ${note}` : ''}`;
+}
 
 function Cell({ m }: { m: MetricView }) {
   if (!m.available) return <td className="team__na" title="sem dados agora">—</td>;
@@ -22,6 +29,10 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
   const ids = team?.equipe.metrics.map((m) => m.id) ?? [];
   const updated = updatedText(team?.equipe ?? null);
 
+  const pct = (n: number | null | undefined) =>
+    n === null || n === undefined ? <td className="team__na" title="sem dados agora">—</td> : <td><strong>{Math.round(n)}%</strong></td>;
+  const selectedVar = selected ? team?.variavel[selected.person] : null;
+
   const row = (v: DesempenhoView, total: boolean) => (
     <tr key={v.person} className={total ? 'team__total' : v.person === open ? 'team__open' : undefined}>
       <th scope="row">
@@ -37,6 +48,7 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
         const m = v.metrics.find((x) => x.id === id);
         return m ? <Cell key={id} m={m} /> : <td key={id}>—</td>;
       })}
+      {pct(total ? team?.mediaVariavel : team?.variavel[v.person]?.percent)}
     </tr>
   );
 
@@ -61,6 +73,7 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
                         {LABEL[id]}
                       </th>
                     ))}
+                    <th scope="col">Variável (estim.)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -74,6 +87,13 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
               <>
                 <h2 className="team__who">{selected.person}</h2>
                 <PerfCard view={selected} />
+                {selectedVar && (
+                  <ul className="team__pillars">
+                    {selectedVar.pillars.map((p) => (
+                      <li key={p.id}>{pillarText(p)}</li>
+                    ))}
+                  </ul>
+                )}
               </>
             )}
           </>

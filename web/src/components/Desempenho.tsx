@@ -100,7 +100,7 @@ export interface Props {
 }
 
 /** Loads a desempenho endpoint once; 401 goes to login (back to `here`), 403 to the painel. */
-export function useDesempenhoApi<T>(url: string, here: string, navigate: (url: string) => void): { data: T | null; failed: boolean } {
+export function useDesempenhoApi<T>(url: string, here: string, navigate: (url: string) => void, refresh = 0): { data: T | null; failed: boolean } {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   // Loaded once: a new navigate function on each render must not refetch.
@@ -120,7 +120,7 @@ export function useDesempenhoApi<T>(url: string, here: string, navigate: (url: s
         if (!ctrl.signal.aborted) setFailed(Boolean(err));
       });
     return () => ctrl.abort();
-  }, [url, here]);
+  }, [url, here, refresh]);
 
   return { data, failed };
 }

@@ -17,6 +17,12 @@ describe('route', () => {
     expect(routeOf('/painel/equipe/')).toBe('equipe');
   });
 
+  it('coordenacao_has_its_own_route', () => {
+    expect(routeOf('/painel/coordenacao')).toBe('coordenacao');
+    expect(routeOf('/painel/coordenacao/')).toBe('coordenacao');
+    expect(routeOf('/painel/coordenacaox')).toBe('portal');
+  });
+
   it('next_only_accepts_local_area_paths', () => {
     expect(safeNext('?next=/painel')).toBe('/painel');
     expect(safeNext('?next=/ferramentas/')).toBe('/ferramentas/');

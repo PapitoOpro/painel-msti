@@ -68,4 +68,29 @@ describe('TechBar', () => {
     await screen.findByRole('link', { name: 'Meu desempenho' });
     expect(screen.queryByRole('link', { name: 'Desempenho da equipe' })).toBeNull();
   });
+
+  it('coordinator_sees_minhas_metas', async () => {
+    f.mockResolvedValue(Response.json({ email: 'c@mstiautomacao.com.br', coordenador: true }));
+    render(<TechBar current="coordenacao" />);
+    const link = await screen.findByRole('link', { name: 'Minhas metas' });
+    expect(link.getAttribute('href')).toBe('/painel/coordenacao');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'Coordenação' })).toBeNull();
+  });
+
+  it('partner_sees_coordenacao', async () => {
+    f.mockResolvedValue(Response.json({ email: 's@mstiautomacao.com.br', socio: true }));
+    render(<TechBar current="painel" />);
+    const link = await screen.findByRole('link', { name: 'Coordenação' });
+    expect(link.getAttribute('href')).toBe('/painel/coordenacao');
+    expect(screen.queryByRole('link', { name: 'Minhas metas' })).toBeNull();
+  });
+
+  it('technician_sees_neither', async () => {
+    f.mockResolvedValue(Response.json({ email: 'victor@mstiautomacao.com.br', suporte: true }));
+    render(<TechBar current="painel" />);
+    await screen.findByRole('link', { name: 'Meu desempenho' });
+    expect(screen.queryByRole('link', { name: 'Minhas metas' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Coordenação' })).toBeNull();
+  });
 });
