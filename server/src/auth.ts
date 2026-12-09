@@ -80,6 +80,20 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     if (!sessionEmail(req)) await reply.code(401).send({ error: 'unauthorized' });
   });
 
+  // Also the target of the proxy's forward_auth: 200 lets the request through, 401 sends it to the login.
+  app.get('/auth/me', async (req, reply) => {
+    void reply.header('cache-control', 'no-store');
+    const email = sessionEmail(req);
+    if (!email) return reply.code(401).send({ error: 'unauthorized' });
+    return { email };
+  });
+
+  app.post('/auth/logout', async (_req, reply) => {
+    const secure = opts.secureCookie === false ? '' : '; Secure';
+    void reply.header('set-cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+    return reply.code(204).send();
+  });
+
   app.post('/auth/request', async (req, reply) => {
     const parsed = bodySchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
