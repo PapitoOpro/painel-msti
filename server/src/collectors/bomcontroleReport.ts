@@ -83,8 +83,28 @@ export interface ReportMailbox {
   pass: string;
 }
 
-/** Newest "[BomControle] Tickets" e-mail with a CSV in the panel mailbox. The CSV is latin1. */
-export function createMailboxReportFetcher(cfg: ReportMailbox, sender: string, subject = '[BomControle] Tickets'): ReportFetcher {
+/** The "Tickets por agente" report: its first line names it (latin1, no BOM). */
+export const isAgentReport = (csv: string): boolean => csv.startsWith('Tickets por agente');
+
+/** First candidate (newest first) whose CSV is of the wanted format; stops reading candidates once found. */
+export async function firstAccepted(candidates: AsyncIterable<MailReport>, accept: (csv: string) => boolean): Promise<MailReport | null> {
+  for await (const c of candidates) if (accept(c.csv)) return c;
+  return null;
+}
+
+export interface ReportFetcherOptions {
+  subject?: string;
+  /** "Tickets por agente" comes in latin1; other reports in UTF-8 with BOM. */
+  encoding?: 'latin1' | 'utf-8';
+  /** Reports share the subject prefix, so the format is told apart by the CSV itself. */
+  accept?: (csv: string) => boolean;
+}
+
+const CANDIDATES = 5;
+
+/** Newest "[BomControle] Tickets" e-mail in the panel mailbox whose CSV attachment passes `accept`. */
+export function createMailboxReportFetcher(cfg: ReportMailbox, sender: string, opts: ReportFetcherOptions = {}): ReportFetcher {
+  const { subject = '[BomControle] Tickets', encoding = 'latin1', accept = isAgentReport } = opts;
   return async () => {
     const client = new ImapFlow({ host: cfg.host, port: cfg.port, secure: true, auth: { user: cfg.user, pass: cfg.pass }, logger: false });
     await client.connect();
@@ -92,18 +112,21 @@ export function createMailboxReportFetcher(cfg: ReportMailbox, sender: string, s
       const lock = await client.getMailboxLock('INBOX');
       try {
         const uids = (await client.search({ from: sender, subject }, { uid: true })) || [];
-        for (const uid of [...uids].sort((a, b) => b - a).slice(0, 5)) {
-          const msg = await client.fetchOne(String(uid), { bodyStructure: true, internalDate: true }, { uid: true });
-          if (!msg) continue;
-          const part = findCsvPart(msg.bodyStructure as Node);
-          if (!part) continue;
-          const { content } = await client.download(String(uid), part, { uid: true });
-          if (!content) continue;
-          const chunks: Buffer[] = [];
-          for await (const chunk of content) chunks.push(Buffer.from(chunk));
-          return { receivedAt: new Date(msg.internalDate as Date), csv: new TextDecoder('latin1').decode(Buffer.concat(chunks)) };
+        async function* candidates(): AsyncGenerator<MailReport> {
+          for (const uid of [...uids].sort((x, y) => y - x).slice(0, CANDIDATES)) {
+            const msg = await client.fetchOne(String(uid), { bodyStructure: true, internalDate: true }, { uid: true });
+            if (!msg) continue;
+            const part = findCsvPart(msg.bodyStructure as Node);
+            if (!part) continue;
+            const { content } = await client.download(String(uid), part, { uid: true });
+            if (!content) continue;
+            const chunks: Buffer[] = [];
+            for await (const chunk of content) chunks.push(Buffer.from(chunk));
+            // TextDecoder drops a UTF-8 BOM by default.
+            yield { receivedAt: new Date(msg.internalDate as Date), csv: new TextDecoder(encoding).decode(Buffer.concat(chunks)) };
+          }
         }
-        return null;
+        return await firstAccepted(candidates(), accept);
       } finally {
         lock.release();
       }

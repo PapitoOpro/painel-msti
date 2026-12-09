@@ -8,7 +8,7 @@ import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
 import { loadMailboxes } from './collectors/bomcontroleMailboxes.js';
 import { createImapSync } from './collectors/bomcontroleMail.js';
-import { createMailboxReportFetcher } from './collectors/bomcontroleReport.js';
+import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
 import { createWebTicketFetcher } from './collectors/bomcontroleWeb.js';
 import { createThreeCxCollector } from './collectors/threecx.js';
 import { createWootdeskCollector } from './collectors/wootdesk.js';
@@ -31,7 +31,7 @@ const collectors: Collector<unknown>[] = [
     sync: createImapSync(config.imap, config.bomcontrole.senders),
     log: new EventLog(join(config.dataDir, 'bomcontrole-events.json')),
     ...(boardFetcher ? { fetchLive: boardFetcher } : {}),
-    fetchReport: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender),
+    fetchReport: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender, { accept: isAgentReport }),
     closedStages: config.bomcontrole.closedStages,
     autoCloseDays: config.bomcontrole.autoCloseDays,
   }),
