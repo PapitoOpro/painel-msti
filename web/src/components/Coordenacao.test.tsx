@@ -101,6 +101,35 @@ describe('Coordenacao', () => {
     expect(screen.getByRole('button', { name: 'Ver dezembro' })).toBeTruthy();
   });
 
+  it('previous_month_backlog_compares_with_the_month_before_it', async () => {
+    reply((url) => Response.json(url.includes('mes=2026-11') ? view({ month: '2026-11' }) : view()));
+    render(<Coordenacao navigate={go} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver novembro' }));
+    await screen.findByRole('heading', { name: 'Metas da coordenação · novembro' });
+    expect(screen.getByText(/eram 9 no fim de outubro/)).toBeTruthy();
+  });
+
+  it('january_backlog_compares_with_december', async () => {
+    reply(() => Response.json(view({ month: '2027-01', months: ['2027-01', '2026-12'] })));
+    render(<Coordenacao navigate={go} />);
+    expect(await screen.findByText(/eram 9 no fim de dezembro/)).toBeTruthy();
+  });
+
+  it('saving_in_the_previous_month_reloads_that_month', async () => {
+    reply((url, init) =>
+      init?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(url.includes('mes=2026-11') ? view({ month: '2026-11', canMark: true }) : view({ canMark: true })),
+    );
+    render(<Coordenacao navigate={go} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver novembro' }));
+    await screen.findByRole('heading', { name: 'Metas da coordenação · novembro' });
+    const row = screen.getByText('Treinamentos da equipe (12,5%)').closest('li')!;
+    fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar')!);
+    await waitFor(() => expect(f.mock.calls.filter(([u]) => u === '/api/desempenho/coordenacao?mes=2026-11')).toHaveLength(2));
+    const put = f.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect(JSON.parse(put[1].body).mes).toBe('2026-11');
+    expect(f.mock.calls.at(-1)![0]).toBe('/api/desempenho/coordenacao?mes=2026-11');
+  });
+
   it('obs_is_rendered_as_text', async () => {
     const v = view();
     v.entregas[0]!.obs = '<b>x</b>';

@@ -13,6 +13,12 @@ const STATUS: Record<DeliveryStatus, string> = { cumprida: '✔ cumprida', nao_c
 const STATUSES = Object.keys(STATUS) as DeliveryStatus[];
 const SAVE_FAILED = 'Não foi possível salvar. Tente de novo.';
 const num = (n: number): string => n.toLocaleString('pt-BR');
+/** "AAAA-MM" of the month before `ym` (January goes to December of the previous year). */
+const monthBefore = (ym: string): string => {
+  const y = Number(ym.slice(0, 4));
+  const m = Number(ym.slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
 const day = (iso: string): string => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
 
 function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSave: (id: DeliveryId, status: DeliveryStatus, obs: string) => Promise<void> }) {
@@ -33,7 +39,7 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
             ? 'sem dados agora'
             : backlog.previous === null
               ? `${backlog.count} antigos agora (sem dado do mês anterior)`
-              : `${backlog.count} antigos agora (eram ${backlog.previous} no fim de ${monthName(view.months[1] ?? view.month)})`}
+              : `${backlog.count} antigos agora (eram ${backlog.previous} no fim de ${monthName(monthBefore(view.month))})`}
           {backlog.ajuste && ' · mês de ajuste'}
         </small>
       )}
