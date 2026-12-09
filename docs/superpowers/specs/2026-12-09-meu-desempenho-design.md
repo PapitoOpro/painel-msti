@@ -145,3 +145,10 @@ Fonte do prazo: ler o CSV agendado com a regra de leitura acima (escolhida); ped
 - Criar o agendamento diário para painel@ **depois** de publicada a correção do leitor atual.
 - Verificar se a coluna Reaberto é preenchida (comparar com reaberturas conhecidas).
 - Formato final da pesquisa de satisfação (formulário × bot).
+
+## Adendo 09/12 — Desempenho da equipe (aprovado pelo usuário)
+
+- **Quem vê:** campo `gestor: true` em `data/mailboxes.json` — rafael@, rodrigo@ e kaue@ (Kauê só faz login: não atende nem abre chamado; entra no cadastro como `apoio`, sem senha, e em `ALLOWED_EMAILS`). Só gestores veem o botão "Desempenho da equipe"; `GET /api/desempenho/equipe` responde 403 para os demais. Técnicos continuam vendo só os próprios números.
+- **Tela** (`/painel/equipe`): tabela com uma linha por técnico do suporte e a linha "Equipe" com o total somado (contagens somadas, média de satisfação ponderada pelo nº de avaliações), mesmas metas e faixas. Clicar no nome mostra o detalhe da pessoa no formato do "Meu desempenho", com "Para terminar".
+- **Desempenho do próprio gestor:** depois, quando as metas dele forem definidas.
+- **Relatório:** o leitor do CSV de prazo procura qualquer assunto `[BomControle]` e escolhe pelo cabeçalho (o agendamento pode ter outro nome, ex.: "Prazo suporte"). O agendamento só envia ao usuário logado (rafael@); um filtro no webmail redireciona uma cópia para painel@.
