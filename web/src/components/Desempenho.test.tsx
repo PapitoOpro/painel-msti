@@ -69,6 +69,20 @@ describe('Desempenho', () => {
     expect(screen.getByText('Prazo medido até a última interação registrada no chamado.')).toBeTruthy();
   });
 
+  it('each_source_shows_its_own_update_time_with_date_when_not_today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-09T20:00:00Z'));
+    try {
+      const metrics = view().metrics.map((x) =>
+        x.id === 'prazo' || x.id === 'reabertura' ? { ...x, updatedAt: '2026-12-08T10:05:00Z' } : { ...x, updatedAt: '2026-12-09T19:55:00Z' },
+      );
+      await show(view({ metrics }));
+      expect(screen.getByText('Chamados: 08/12 07:05 · Wootdesk: 16:55')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('few_cases_shows_text', async () => {
     await show(view({ metrics: [m({ id: 'prazo', value: null, fewCases: true, situation: null, cases: 3 })] }));
     expect(row('Chamados no prazo').textContent).toContain('poucos casos ainda');

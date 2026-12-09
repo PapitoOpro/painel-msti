@@ -12,6 +12,8 @@ interface State {
 
 const empty = (): State => ({ month: null, receivedAt: null, tickets: [], carryOver: [] });
 const unfinished = (t: PrazoTicket): boolean => !t.concludedAt && !t.deleted;
+/** Without a board reading to close them, carry-over tickets would stay forever: they expire this long after opening. */
+const CARRY_MAX_MS = 60 * 86_400_000;
 
 /**
  * Latest "prazo de resolucao" CSV (current month only, it resets on the 1st) plus the tickets of earlier months
@@ -50,8 +52,9 @@ export class PrazoStore {
   get(now: Date): { month: string; receivedAt: string | null; tickets: PrazoTicket[]; carryOver: PrazoTicket[] } {
     const month = spMonth(now);
     const { month: current, receivedAt, tickets, carryOver } = this.state;
-    if (current === month) return { month, receivedAt, tickets, carryOver };
-    return { month, receivedAt, tickets: [], carryOver: current && current < month ? this.rollOver(month) : carryOver };
+    const fresh = (list: PrazoTicket[]): PrazoTicket[] => list.filter((t) => now.getTime() - Date.parse(t.openedAt) <= CARRY_MAX_MS);
+    if (current === month) return { month, receivedAt, tickets, carryOver: fresh(carryOver) };
+    return { month, receivedAt, tickets: [], carryOver: fresh(current && current < month ? this.rollOver(month) : carryOver) };
   }
 
   private rollOver(month: string): PrazoTicket[] {

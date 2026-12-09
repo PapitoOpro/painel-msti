@@ -29,7 +29,9 @@ const TAIL = new RegExp(
   'g',
 );
 // CodigoResponsavel;NomeResponsavel;NomePrioridade;TipoTicket;Prioridade; (both priority columns hold the same name)
-const OWNER = new RegExp(`;(\\d*);(${F});([^;\\r\\n]+);${F};\\3;`);
+const OWNER_SRC = `;(\\d*);(${F});([^;\\r\\n]+);${F};\\3;`;
+const OWNER = new RegExp(OWNER_SRC);
+const OWNERS = new RegExp(OWNER_SRC, 'g');
 const ID = /^\s*(\d+);/;
 const DATE = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})$/;
 
@@ -52,8 +54,10 @@ export function parsePrazoCsv(csv: string): { tickets: PrazoTicket[]; skipped: n
     from = m.index + m[0].length;
     const id = ID.exec(head);
     // Search from the ";" after the ticket number, so the number itself is never taken for CodigoResponsavel.
-    const owner = id ? OWNER.exec(head.slice(id[0].length - 1)) : null;
-    if (!id || !owner) {
+    const rest = id ? head.slice(id[0].length - 1) : '';
+    const owner = OWNER.exec(rest);
+    // Two owner blocks: an earlier record lost its end and ran into this one; neither can be trusted.
+    if (!id || !owner || (rest.match(OWNERS)?.length ?? 0) > 1) {
       skipped += 1;
       continue;
     }

@@ -17,6 +17,14 @@ describe('ReopenTracker', () => {
     expect(r.count('Rildo', '2026-12')).toBe(0);
   });
 
+  it('observation_older_than_the_last_change_is_ignored', () => {
+    const r = new ReopenTracker(file());
+    r.observe([{ id: 10, agent: 'Victor', closed: false }], at('2026-12-01T09:00:00'));
+    r.observe([{ id: 10, agent: 'Victor', closed: true }], at('2026-12-01T11:00:00')); // board
+    r.observe([{ id: 10, agent: 'Victor', closed: false }], at('2026-12-01T10:00:00')); // report generated earlier
+    expect(r.count('Victor', '2026-12')).toBe(0);
+  });
+
   it('first_sighting_is_never_a_reopen', () => {
     const r = new ReopenTracker(file());
     r.observe([{ id: 2, agent: 'Victor', closed: false }], at('2026-12-01T09:00:00'));

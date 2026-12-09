@@ -109,4 +109,9 @@ describe('prazo', () => {
     );
     expect(r.toFinish.map((x) => x.id)).toEqual([11, 10]);
   });
+
+  it('ticket_with_an_invalid_date_is_ignored_not_fatal', () => {
+    const r = evaluatePrazo([t({ id: 30, concludedAt: undefined, openedAt: 'not a date' })], [], 'Victor', NOW, rules);
+    expect(r).toMatchObject({ ok: 0, total: 0, toFinish: [] });
+  });
 });

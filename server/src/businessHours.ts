@@ -35,6 +35,8 @@ export function businessMinutesBetween(from: Date, to: Date, holidays: string[])
 
 /** Instant reached after `minutes` business minutes counted from `from` (deadline of a business-hours SLA). */
 export function addBusinessMinutes(from: Date, minutes: number, holidays: string[]): Date {
+  // An invalid date or amount would never reach the deadline: answer "invalid" instead of looping forever.
+  if (Number.isNaN(from.getTime()) || !Number.isFinite(minutes)) return new Date(Number.NaN);
   const start = local(from).getTime();
   let left = minutes * 60_000;
   for (let dayStart = start - (((start % DAY_MS) + DAY_MS) % DAY_MS); ; dayStart += DAY_MS) {

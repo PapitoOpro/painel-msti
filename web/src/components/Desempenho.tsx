@@ -15,7 +15,19 @@ const PRIORITY: Record<string, string> = { Critica: 'Crítica' };
 const BUSINESS_DAY_MIN = 540;
 
 const monthName = (ym: string): string => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym;
-const time = (iso: string): string => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+const TZ = 'America/Sao_Paulo';
+const spDay = (d: Date): string => d.toLocaleDateString('pt-BR', { timeZone: TZ });
+/** Time of day, with the date in front when it is not today (São Paulo). */
+function when(iso: string): string {
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  if (spDay(d) === spDay(new Date())) return t;
+  return `${d.toLocaleDateString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit' })} ${t}`;
+}
+const SOURCES: { label: string; ids: MetricId[] }[] = [
+  { label: 'Chamados', ids: ['prazo', 'reabertura'] },
+  { label: 'Wootdesk', ids: ['primeiraResposta', 'satisfacao', 'respondidas'] },
+];
 
 function late(min: number): string {
   if (min >= BUSINESS_DAY_MIN) {
@@ -79,11 +91,10 @@ export function Desempenho({ navigate = (url) => location.assign(url) }: Props) 
     return () => ctrl.abort();
   }, []);
 
-  const updated = view?.metrics
-    .map((m) => m.updatedAt)
-    .filter((u): u is string => u !== null)
-    .sort()
-    .at(-1);
+  const updated = SOURCES.flatMap(({ label, ids }) => {
+    const at = view?.metrics.find((m) => ids.includes(m.id) && m.updatedAt)?.updatedAt;
+    return at ? [`${label}: ${when(at)}`] : [];
+  }).join(' · ');
   const allMet = view !== null && view.metrics.length > 0 && view.metrics.every((m) => m.situation === 'atingida');
 
   return (
@@ -95,7 +106,7 @@ export function Desempenho({ navigate = (url) => location.assign(url) }: Props) 
           <>
             <header className="top">
               <h1>Meu desempenho · {monthName(view.month)}</h1>
-              {updated && <span className="perf__updated">atualizado {time(updated)}</span>}
+              {updated && <span className="perf__updated" title="Última atualização de cada fonte">{updated}</span>}
             </header>
             <section className="card">
               <ul className="perf__list">

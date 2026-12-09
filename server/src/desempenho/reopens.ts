@@ -54,6 +54,8 @@ export class ReopenTracker {
 
     for (const item of items) {
       const prev = this.state.stages[item.id];
+      // A reading taken before the last change seen (e.g. a report generated before a board poll) is stale.
+      if (prev && now < prev.seenAt) continue;
       if (prev?.closed && !item.closed && prev.closedBy) this.state.reopens.push({ id: item.id, agent: prev.closedBy, at: now });
       const closedBy = item.closed ? (prev?.closed ? prev.closedBy : (item.agent ?? prev?.agent ?? null)) : null;
       const agent = item.agent ?? prev?.agent ?? null;

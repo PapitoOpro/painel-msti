@@ -63,6 +63,7 @@ export function evaluatePrazo(month: PrazoTicket[], carryOver: PrazoTicket[], ag
 
   const pending = (t: PrazoTicket): ToFinish | null => {
     const deadline = addBusinessMinutes(new Date(t.openedAt), limitMinutes(t.priority), rules.holidays);
+    if (Number.isNaN(deadline.getTime())) return null;
     if (now > deadline) return { id: t.id, priority: t.priority, overdueMin: Math.round(businessMinutesBetween(deadline, now, rules.holidays)), dueToday: false };
     return spDay(deadline) === spDay(now) ? { id: t.id, priority: t.priority, overdueMin: 0, dueToday: true } : null;
   };

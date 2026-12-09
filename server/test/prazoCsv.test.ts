@@ -38,6 +38,13 @@ describe('prazoCsv', () => {
     expect(r.skipped).toBe(1);
   });
 
+  it('broken_middle_record_is_skipped_never_given_to_someone_else', () => {
+    const r = parsePrazoCsv(csv.replace('Padaria Exemplo Ltda', 'Padaria; Exemplo Ltda'));
+    expect(r.tickets.find((t) => t.id === 5001)).toBeUndefined();
+    expect(r.tickets.map((t) => t.id)).toEqual([5003, 5004]);
+    expect(r.skipped).toBe(1);
+  });
+
   it('is_prazo_report_accepts_bom_header_and_rejects_agent_report', () => {
     expect(isPrazoReport(csv)).toBe(true);
     expect(isPrazoReport(csv.replace(/^﻿/, ''))).toBe(true);

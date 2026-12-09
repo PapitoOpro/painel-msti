@@ -46,4 +46,9 @@ describe('businessHours', () => {
   it('add_business_minutes_skips_holidays', () => {
     expect(addBusinessMinutes(sp('2026-12-24T17:00:00'), 120, ['2026-12-25']).toISOString()).toBe(sp('2026-12-28T10:00:00').toISOString());
   });
+
+  it('add_business_minutes_with_an_invalid_date_returns_at_once', () => {
+    expect(Number.isNaN(addBusinessMinutes(new Date('not a date'), 60, []).getTime())).toBe(true);
+    expect(Number.isNaN(addBusinessMinutes(sp('2026-12-10T10:00:00'), Number.NaN, []).getTime())).toBe(true);
+  });
 });

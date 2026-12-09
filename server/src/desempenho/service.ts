@@ -100,6 +100,8 @@ export interface DesempenhoDeps {
   woot: WootdeskStatsFetcher;
   rules: PrazoRules;
   closedStages: string[];
+  /** Wootdesk numbers older than this (or from another month) are shown as "sem dados agora". Default 30 min. */
+  staleAfterMs?: number;
   now?: () => Date;
 }
 
@@ -112,6 +114,7 @@ export interface DesempenhoService {
 }
 
 const MATCH_MS = 60_000;
+const STALE_MS = 30 * 60_000;
 
 export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService {
   const now = deps.now ?? (() => new Date());
@@ -128,7 +131,8 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     logger.info({ tickets: tickets.length, skipped }, 'desempenho: prazo report read');
     deps.prazo.update(tickets, mail.receivedAt);
     deps.reopens.observe(
-      tickets.map((t) => ({ id: t.id, agent: t.agent, closed: t.concludedAt !== undefined })),
+      // Same "closed" rule as the board, so the two sources never disagree about a ticket in Feito.
+      tickets.map((t) => ({ id: t.id, agent: t.agent, closed: closed.has(t.stage.toLowerCase()) })),
       mail.receivedAt,
     );
   }
@@ -179,12 +183,14 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       const stored = deps.prazo.get(at);
       const prazo = stored.receivedAt ? evaluatePrazo(stored.tickets, stored.carryOver, person.name, at, deps.rules) : null;
       const empty: WootdeskPersonStats = { firstResponse: { ok: 0, total: 0 }, csat: { good: 0, total: 0, avg: null, sent: 0 } };
+      const wootFresh =
+        woot !== null && wootAt !== null && spMonth(new Date(wootAt)) === month && at.getTime() - Date.parse(wootAt) <= (deps.staleAfterMs ?? STALE_MS);
       return buildView(person, {
         prazo,
         reopens: prazo ? deps.reopens.count(person.name, month) : null,
-        woot: woot ? (woot.get(person.wootdeskName ?? person.name) ?? empty) : null,
+        woot: wootFresh ? (woot!.get(person.wootdeskName ?? person.name) ?? empty) : null,
         prazoAt: stored.receivedAt,
-        wootAt,
+        wootAt: wootFresh ? wootAt : null,
         month,
       });
     },

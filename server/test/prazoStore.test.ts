@@ -50,6 +50,14 @@ describe('PrazoStore', () => {
     expect(s.get(sp('2026-12-01T10:00:00')).tickets.map((x) => x.id)).toEqual([3]);
   });
 
+  it('carry_over_expires_60_days_after_opening', () => {
+    const s = new PrazoStore(file());
+    s.update([t(20, false, '2026-10-01T10:00:00'), t(21, false, '2026-10-20T10:00:00')], sp('2026-10-31T07:00:00'));
+    s.update([], sp('2026-11-01T07:00:00'));
+    s.update([], sp('2026-12-01T07:00:00'));
+    expect(s.get(sp('2026-12-05T10:00:00')).carryOver.map((x) => x.id)).toEqual([21]);
+  });
+
   it('apply_board_drops_carry_over_not_open', () => {
     const s = new PrazoStore(file());
     s.update([t(2, false), t(4, false)], sp('2026-11-30T07:00:00'));

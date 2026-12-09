@@ -37,6 +37,7 @@ const desempenho = createDesempenhoService({
   woot: createWootdeskStats(config.wootdesk, config.sla.holidays),
   rules: { holidays: config.sla.holidays, projectTypes: config.desempenho.projectTypes },
   closedStages: config.bomcontrole.closedStages,
+  staleAfterMs: 3 * config.desempenho.refreshMs,
 });
 
 const rawBoard = config.web ? createWebTicketFetcher(config.web) : undefined;

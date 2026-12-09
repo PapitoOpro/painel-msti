@@ -77,7 +77,7 @@ const csvOf = (rows: string[]): string =>
 const row = (id: number, concluded: boolean, opened = '01/12/2026 09:00:00') =>
   `${id};T;D;11;Victor;Normal;Pergunta;Normal;R;False;${concluded ? 'Fechado' : 'Fazendo'};x;1;C;01/12/2026 10:00:00;1;${opened};;${concluded ? '03/12/2026 06:00:00' : ''};False;${opened};False;Suporte PDV`;
 
-function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?: Mailbox[] } = {}) {
+function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?: Mailbox[]; now?: () => Date } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'desemp-'));
   const fetchCsv = vi.fn(async () => (opts.csv === undefined ? { receivedAt: new Date('2026-12-09T10:00:00Z'), csv: csvOf([row(1, true), row(2, false)]) } : opts.csv));
   const wootFn = vi.fn(async () => {
@@ -94,7 +94,7 @@ function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?
     woot: wootFn,
     rules: { holidays: [], projectTypes: ['Instalação'] },
     closedStages: ['Feito', 'Pago', 'Fechado'],
-    now: () => NOW,
+    now: opts.now ?? (() => NOW),
   });
   return { svc, fetchCsv, wootFn, prazoStore, reopens };
 }
@@ -135,6 +135,26 @@ describe('desempenho service', () => {
     expect(s.svc.viewFor('victor@mstiautomacao.com.br')!.metrics.find((m) => m.id === 'primeiraResposta')!.available).toBe(true);
   });
 
+  it('old_wootdesk_data_is_not_shown_as_current', async () => {
+    let clock = NOW;
+    const s = service({ now: () => clock });
+    await s.svc.refresh();
+    s.wootFn.mockRejectedValue(new Error('wootdesk http 500'));
+    clock = new Date(NOW.getTime() + 31 * 60_000);
+    await s.svc.refresh();
+    const fr = s.svc.viewFor('victor@mstiautomacao.com.br')!.metrics.find((m) => m.id === 'primeiraResposta')!;
+    expect(fr).toMatchObject({ available: false, value: null });
+  });
+
+  it('wootdesk_data_from_last_month_is_not_shown', async () => {
+    let clock = new Date('2026-11-30T23:55:00-03:00');
+    const s = service({ now: () => clock });
+    await s.svc.refresh();
+    clock = new Date('2026-12-01T00:05:00-03:00');
+    const fr = s.svc.viewFor('victor@mstiautomacao.com.br')!.metrics.find((m) => m.id === 'primeiraResposta')!;
+    expect(fr.available).toBe(false);
+  });
+
   it('no_csv_yet_marks_prazo_unavailable', async () => {
     const { svc } = service({ csv: null });
     await svc.refresh();
@@ -162,6 +182,14 @@ describe('desempenho service', () => {
       ],
       new Date('2026-12-09T10:00:00Z'),
     );
+  });
+
+  it('csv_closed_uses_the_stage_like_the_board', async () => {
+    const feito = row(3, false).replace(';Fazendo;', ';Feito;');
+    const s = service({ csv: { receivedAt: new Date('2026-12-09T10:00:00Z'), csv: csvOf([feito]) } });
+    const observe = vi.spyOn(s.reopens, 'observe');
+    await s.svc.refresh();
+    expect(observe).toHaveBeenCalledWith([{ id: 3, agent: 'Victor', closed: true }], new Date('2026-12-09T10:00:00Z'));
   });
 
   it('board_is_used_only_when_ids_match_the_report', async () => {
