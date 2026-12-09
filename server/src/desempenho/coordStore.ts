@@ -1,0 +1,108 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { z } from 'zod';
+import { logger } from '../logger.js';
+
+export type DeliveryId = 'relatorio' | 'treinamentos' | 'implantacao' | 'backlog';
+export type DeliveryStatus = 'cumprida' | 'nao_cumprida' | 'pendente';
+export const DELIVERY_IDS: DeliveryId[] = ['relatorio', 'treinamentos', 'implantacao', 'backlog'];
+
+export interface Delivery {
+  status: DeliveryStatus;
+  obs: string;
+  by: string | null;
+  at: string | null;
+}
+export interface CoordMonth {
+  equipe: { media: number | null; pessoas: Record<string, number | null>; at: string } | null;
+  backlog: { count: number; at: string } | null;
+  entregas: Record<DeliveryId, Delivery>;
+}
+
+type StoredMonth = Omit<CoordMonth, 'entregas'> & { entregas: Partial<Record<DeliveryId, Delivery>> };
+interface State {
+  meses: Record<string, StoredMonth>;
+}
+
+const deliverySchema = z.object({
+  status: z.enum(['cumprida', 'nao_cumprida', 'pendente']),
+  obs: z.string(),
+  by: z.string().nullable(),
+  at: z.string().nullable(),
+});
+const monthSchema = z.object({
+  equipe: z.object({ media: z.number().nullable(), pessoas: z.record(z.string(), z.number().nullable()), at: z.string() }).nullable().default(null),
+  backlog: z.object({ count: z.number(), at: z.string() }).nullable().default(null),
+  entregas: z.record(z.string(), deliverySchema).default({}),
+});
+const stateSchema = z.object({ meses: z.record(z.string(), monthSchema) });
+
+const emptyMonth = (): StoredMonth => ({ equipe: null, backlog: null, entregas: {} });
+const sameMap = (a: Record<string, number | null>, b: Record<string, number | null>): boolean => {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => k in b && a[k] === b[k]);
+};
+
+/**
+ * Coordination archive per month: last team average / backlog count seen, and the partners' delivery marks.
+ * Delivery notes (`obs`) are free text and must never be logged.
+ */
+export class CoordStore {
+  private state: State;
+
+  constructor(private readonly file: string) {
+    this.state = this.load();
+  }
+
+  recordTeam(month: string, media: number | null, pessoas: Record<string, number | null>, at: Date): void {
+    const m = this.ensure(month);
+    const prev = m.equipe;
+    const changed = !prev || prev.media !== media || !sameMap(prev.pessoas, pessoas);
+    m.equipe = { media, pessoas: { ...pessoas }, at: at.toISOString() };
+    if (changed) this.save();
+  }
+
+  recordBacklog(month: string, count: number, at: Date): void {
+    const m = this.ensure(month);
+    const changed = !m.backlog || m.backlog.count !== count;
+    m.backlog = { count, at: at.toISOString() };
+    if (changed) this.save();
+  }
+
+  mark(month: string, id: DeliveryId, status: DeliveryStatus, obs: string, by: string, at: Date): void {
+    this.ensure(month).entregas[id] = { status, obs, by, at: at.toISOString() };
+    this.save();
+  }
+
+  /** A fresh copy of the month: missing deliveries come back as pending. */
+  month(month: string): CoordMonth {
+    const m = this.state.meses[month] ?? emptyMonth();
+    const entregas = {} as Record<DeliveryId, Delivery>;
+    for (const id of DELIVERY_IDS) entregas[id] = { status: 'pendente', obs: '', by: null, at: null, ...m.entregas[id] };
+    return {
+      equipe: m.equipe && { ...m.equipe, pessoas: { ...m.equipe.pessoas } },
+      backlog: m.backlog && { ...m.backlog },
+      entregas,
+    };
+  }
+
+  private ensure(month: string): StoredMonth {
+    return (this.state.meses[month] ??= emptyMonth());
+  }
+
+  private load(): State {
+    if (!existsSync(this.file)) return { meses: {} };
+    try {
+      return stateSchema.parse(JSON.parse(readFileSync(this.file, 'utf8'))) as State;
+    } catch (err) {
+      // never include file content: it may hold delivery notes
+      logger.warn({ error: err instanceof Error ? err.name : 'error' }, 'desempenho: unreadable coordination file, starting empty');
+      return { meses: {} };
+    }
+  }
+
+  private save(): void {
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.state));
+    renameSync(tmp, this.file);
+  }
+}
