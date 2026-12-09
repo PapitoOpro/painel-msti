@@ -4,11 +4,12 @@ type Tool = 'painel' | 'ferramentas';
 
 const TOOLS: { id: Tool; label: string; href: string }[] = [
   { id: 'painel', label: 'Painel', href: '/painel' },
-  { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas' },
+  { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas/' },
 ];
 
 interface Props {
-  current: Tool;
+  /** Ferramenta aberta; ausente na página inicial da área. */
+  current?: Tool;
   navigate?: (url: string) => void;
 }
 

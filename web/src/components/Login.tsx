@@ -85,7 +85,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         <AnimatePresence mode="wait" initial={false}>
           {step === 'email' ? (
             <motion.form key="email" className="login__form" onSubmit={(e) => void requestCode(e)} {...slide(1)}>
-              <h1>Entrar no painel</h1>
+              <h1>Entrar na área técnica</h1>
               <p className="login__lead">Informe seu e-mail corporativo. Enviaremos um código de 6 dígitos.</p>
               <label>
                 E-mail corporativo

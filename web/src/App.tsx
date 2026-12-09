@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { BomControlePanel } from './components/BomControlePanel';
-import { Login } from './components/Login';
 import { SourceCard } from './components/SourceCard';
 import { TechBar } from './components/TechBar';
 import { ThreeCxPanel } from './components/ThreeCxPanel';
@@ -22,7 +21,12 @@ export default function App() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  if (authRequired) return <Login onDone={() => location.reload()} />;
+  useEffect(() => {
+    // Login único da área técnica: volta para cá depois de entrar.
+    if (authRequired) location.assign('/?next=/painel');
+  }, [authRequired]);
+
+  if (authRequired) return null;
 
   return (
     <>

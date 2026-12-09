@@ -17,7 +17,7 @@ describe('TechBar', () => {
     f.mockResolvedValue(new Response(null, { status: 401 }));
     render(<TechBar current="painel" />);
     expect(screen.getByRole('link', { name: 'Painel' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('link', { name: 'Ferramentas' }).getAttribute('href')).toBe('/ferramentas');
+    expect(screen.getByRole('link', { name: 'Ferramentas' }).getAttribute('href')).toBe('/ferramentas/');
     expect(screen.getByRole('link', { name: 'Ferramentas' }).getAttribute('aria-current')).toBeNull();
   });
 

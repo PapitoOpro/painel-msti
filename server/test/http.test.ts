@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../src/http.js';
@@ -86,5 +89,16 @@ describe('http', () => {
     await Promise.race([app.close(), new Promise((r) => setTimeout(r, 3000))]);
     expect(Date.now() - started).toBeLessThan(1500);
     reader.cancel().catch(() => undefined);
+  });
+  it('painel_paths_serve_the_spa_shell', async () => {
+    const webDir = mkdtempSync(join(tmpdir(), 'painel-web-'));
+    writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
+    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
+    await app.ready();
+    for (const url of ['/', '/painel', '/painel/']) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode, url).toBe(200);
+      expect(res.body, url).toContain('id="root"');
+    }
   });
 });

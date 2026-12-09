@@ -24,7 +24,7 @@ describe('Login', () => {
 
   it('email_step_shows_heading_and_asks_only_for_the_corporate_email', () => {
     render(<Login onDone={() => undefined} />);
-    expect(screen.getByRole('heading', { name: /Entrar no painel/i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Entrar na área técnica/i })).toBeTruthy();
     expect(screen.getByLabelText(/E-mail corporativo/i)).toBeTruthy();
     expect(screen.queryByLabelText(/Código de 6 dígitos/i)).toBeNull();
   });

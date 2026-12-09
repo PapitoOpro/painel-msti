@@ -200,3 +200,16 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 :root[data-theme='light'] .tag--bad { background: rgba(165, 29, 45, 0.12); color: #a51d2d; }
 :root[data-theme='light'] .tag--warn { background: rgba(180, 83, 9, 0.14); color: #8a3c06; }
 .card { min-width: 0; overflow-x: auto; }
+
+/* ---------- Página inicial da área técnica ---------- */
+.portal { max-width: 960px; margin: 0 auto; padding: clamp(32px, 8vh, 88px) 16px 48px; }
+.portal__kicker { margin: 0 0 8px; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+.portal h1 { margin: 0 0 32px; font-size: clamp(1.8rem, 4vw, 2.6rem); font-stretch: 82%; letter-spacing: -0.02em; line-height: 1.05; }
+.portal__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.portal__card { display: grid; gap: 10px; align-content: start; padding: 28px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
+.portal__card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.portal__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.portal__card h2 { margin: 0; font-size: 1.35rem; font-stretch: 82%; letter-spacing: -0.01em; }
+.portal__card p { margin: 0; color: var(--muted); line-height: 1.5; }
+.portal__card span { margin-top: 8px; color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .portal__card { transition: none; } .portal__card:hover { transform: none; } }

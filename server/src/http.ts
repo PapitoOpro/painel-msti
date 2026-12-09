@@ -77,6 +77,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   if (deps.webDir && existsSync(deps.webDir)) {
     void app.register(fastifyStatic, { root: deps.webDir });
+    // Rotas do SPA: o painel mora em /painel, a página inicial da área técnica em /.
+    const shell = (_req: unknown, reply: { sendFile: (f: string) => unknown }) => reply.sendFile('index.html');
+    app.get('/painel', shell);
+    app.get('/painel/', shell);
   }
 
   return app;
