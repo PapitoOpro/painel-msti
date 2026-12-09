@@ -82,7 +82,7 @@ const csvOf = (rows: string[]): string =>
 const row = (id: number, concluded: boolean, opened = '01/12/2026 09:00:00') =>
   `${id};T;D;11;Victor;Normal;Pergunta;Normal;R;False;${concluded ? 'Fechado' : 'Fazendo'};x;1;C;01/12/2026 10:00:00;1;${opened};;${concluded ? '03/12/2026 06:00:00' : ''};False;${opened};False;Suporte PDV`;
 
-function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?: Mailbox[]; now?: () => Date } = {}) {
+function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?: Mailbox[]; now?: () => Date; coordFile?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'desemp-'));
   const fetchCsv = vi.fn(async () => (opts.csv === undefined ? { receivedAt: new Date('2026-12-09T10:00:00Z'), csv: csvOf([row(1, true), row(2, false)]) } : opts.csv));
   const wootFn = vi.fn(async () => {
@@ -91,7 +91,7 @@ function service(opts: { csv?: MailReport | null; wootFail?: boolean; mailboxes?
   });
   const prazoStore = new PrazoStore(join(dir, 'c.json'));
   const reopens = new ReopenTracker(join(dir, 'r.json'));
-  const coord = new CoordStore(join(dir, 'coordenacao.json'));
+  const coord = new CoordStore(opts.coordFile ?? join(dir, 'coordenacao.json'));
   const svc = createDesempenhoService({
     loadMailboxes: () => opts.mailboxes ?? [victor, gabriela, rafael, carla, marcos],
     fetchCsv,
@@ -268,8 +268,32 @@ describe('desempenho service', () => {
     const team = svc.teamView('rafael@mstiautomacao.com.br')!;
     expect(team.variavel).toEqual({ 'Gabriela Rocha': null, Victor: null });
     expect(team.mediaVariavel).toBeNull();
-    expect(coord.month('2026-12').equipe!.media).toBeNull();
+    expect(coord.month('2026-12').equipe).toBeNull();
     expect(svc.coordView('carla@mstiautomacao.com.br')!.estimativa).toBeNull();
+  });
+
+  it('wootdesk_outage_at_month_end_keeps_the_recorded_average', async () => {
+    let clock = new Date('2026-11-30T23:00:00-03:00');
+    const s = service({ now: () => clock });
+    await s.svc.refresh();
+    const recorded = s.coord.month('2026-11').equipe!;
+    expect(recorded.media).not.toBeNull();
+    s.wootFn.mockRejectedValue(new Error('wootdesk http 500'));
+    clock = new Date('2026-11-30T23:50:00-03:00');
+    await s.svc.refresh();
+    expect(s.svc.coordView('marcos@mstiautomacao.com.br')!.equipe.media).toBeNull();
+    expect(s.coord.month('2026-11').equipe).toEqual(recorded);
+    clock = new Date('2026-12-01T00:05:00-03:00');
+    await s.svc.refresh();
+    expect(s.svc.coordView('marcos@mstiautomacao.com.br', '2026-11')!.equipe).toEqual({ media: recorded.media, at: recorded.at });
+  });
+
+  it('mark_save_failure_throws', () => {
+    const missingDir = join(mkdtempSync(join(tmpdir(), 'desemp-')), 'nao-existe', 'coordenacao.json');
+    const { svc } = service({ coordFile: missingDir });
+    expect(() => svc.markDelivery('marcos@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toThrow();
+    expect(svc.markDelivery('carla@mstiautomacao.com.br', { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('forbidden');
+    expect(svc.markDelivery('marcos@mstiautomacao.com.br', { month: '2026-10', id: 'relatorio', status: 'cumprida', obs: '' })).toBe('invalid');
   });
 
   it('coord_write_failure_does_not_break_refresh', async () => {

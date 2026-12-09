@@ -291,6 +291,8 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       try {
         const at = now();
         const { variavel, media } = teamEstimates(deps.loadMailboxes(), at);
+        // The last value recorded is the month's final one: a source outage must not erase it.
+        if (media === null) return;
         const pessoas = Object.fromEntries(Object.entries(variavel).map(([name, e]) => [name, e?.percent ?? null]));
         deps.coord.recordTeam(spMonth(at), media, pessoas, at);
       } catch (err) {
@@ -397,11 +399,8 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       const current = spMonth(at);
       if (!validMark(input, [current, previousMonth(current)])) return 'invalid';
       const by = email.toLowerCase();
-      try {
-        deps.coord.mark(input.month, input.id, input.status, input.obs.trim(), by, at);
-      } catch (err) {
-        warn('desempenho: cannot save the coordination file', err);
-      }
+      // A save failure propagates: the partner must see "Não foi possível salvar", not a false 'ok'.
+      deps.coord.mark(input.month, input.id, input.status, input.obs.trim(), by, at);
       // Never the note: it is free text.
       logger.info({ by, month: input.month, id: input.id, status: input.status }, 'desempenho: delivery marked');
       return 'ok';
