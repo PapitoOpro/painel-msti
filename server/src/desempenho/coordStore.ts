@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { logger } from '../logger.js';
 
 export type DeliveryId = 'relatorio' | 'treinamentos' | 'implantacao' | 'backlog';
-export type DeliveryStatus = 'cumprida' | 'nao_cumprida' | 'pendente';
+export const DELIVERY_STATUSES = ['cumprida', 'nao_cumprida', 'pendente'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 export const DELIVERY_IDS: DeliveryId[] = ['relatorio', 'treinamentos', 'implantacao', 'backlog'];
 
 export interface Delivery {

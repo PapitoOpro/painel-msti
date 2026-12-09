@@ -10,6 +10,9 @@ import type { Mailer } from '../src/auth.js';
 const EMAIL = 'gestor@mstiautomacao.com.br';
 let app: FastifyInstance | undefined;
 
+type Dep = NonNullable<Parameters<typeof buildServer>[0]['desempenho']>;
+const dep = (o: Partial<Dep> = {}): Dep => ({ viewFor: () => null, teamView: () => null, coordView: () => null, markDelivery: () => 'forbidden', ...o });
+
 async function setup(extra: Partial<Parameters<typeof buildServer>[0]> = {}): Promise<{ app: FastifyInstance; store: Store; cookie: string }> {
   const store = new Store();
   const sent: string[] = [];
@@ -96,7 +99,7 @@ describe('http', () => {
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
     app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
     await app.ready();
-    for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/', '/painel/equipe', '/painel/equipe/']) {
+    for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/', '/painel/equipe', '/painel/equipe/', '/painel/coordenacao', '/painel/coordenacao/']) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('id="root"');
@@ -104,19 +107,19 @@ describe('http', () => {
   });
 
   it('desempenho_requires_session', async () => {
-    const { app } = await setup({ desempenho: { viewFor: () => null, teamView: () => null } });
+    const { app } = await setup({ desempenho: dep() });
     expect((await app.inject({ method: 'GET', url: '/api/desempenho' })).statusCode).toBe(401);
   });
 
   it('desempenho_403_for_non_support', async () => {
-    const { app, cookie } = await setup({ desempenho: { viewFor: () => null, teamView: () => null } });
+    const { app, cookie } = await setup({ desempenho: dep() });
     expect((await app.inject({ method: 'GET', url: '/api/desempenho', headers: { cookie } })).statusCode).toBe(403);
   });
 
   it('desempenho_returns_only_session_person', async () => {
     const asked: string[] = [];
     const view = { person: 'Gestor', month: '2026-12', metrics: [], satisfacaoMedia: null, lockWarning: false, focus: [], toFinish: [] };
-    const { app, cookie } = await setup({ desempenho: { viewFor: (e) => (asked.push(e), view), teamView: () => null } });
+    const { app, cookie } = await setup({ desempenho: dep({ viewFor: (e) => (asked.push(e), view) }) });
     const res = await app.inject({ method: 'GET', url: '/api/desempenho?email=outro@mstiautomacao.com.br', headers: { cookie } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(view);
@@ -132,7 +135,7 @@ describe('http', () => {
   it('equipe_requires_session_and_manager', async () => {
     const team = { month: '2026-12', people: [], equipe: null };
     const asked: string[] = [];
-    const { app, cookie } = await setup({ desempenho: { viewFor: () => null, teamView: (e) => (asked.push(e), e === EMAIL ? team : null) } });
+    const { app, cookie } = await setup({ desempenho: dep({ teamView: (e) => (asked.push(e), e === EMAIL ? team : null) }) });
     expect((await app.inject({ method: 'GET', url: '/api/desempenho/equipe' })).statusCode).toBe(401);
     const ok = await app.inject({ method: 'GET', url: '/api/desempenho/equipe', headers: { cookie } });
     expect(ok.statusCode).toBe(200);
@@ -142,7 +145,85 @@ describe('http', () => {
   });
 
   it('equipe_403_for_non_manager', async () => {
-    const { app, cookie } = await setup({ desempenho: { viewFor: () => null, teamView: () => null } });
+    const { app, cookie } = await setup({ desempenho: dep() });
     expect((await app.inject({ method: 'GET', url: '/api/desempenho/equipe', headers: { cookie } })).statusCode).toBe(403);
+  });
+  it('coordenacao_requires_session', async () => {
+    const { app } = await setup({ desempenho: dep() });
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'PUT', url: '/api/desempenho/coordenacao/entregas', payload: {} })).statusCode).toBe(401);
+  });
+
+  it('coordenacao_403_when_not_allowed', async () => {
+    const { app, cookie } = await setup({ desempenho: dep() });
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao', headers: { cookie } })).statusCode).toBe(403);
+  });
+
+  it('coordenacao_passes_month_query', async () => {
+    const asked: Array<[string, string | undefined]> = [];
+    const view = { month: '2026-11' };
+    const { app, cookie } = await setup({
+      desempenho: dep({ coordView: (e, m) => (asked.push([e, m]), view as never) }),
+    });
+    const res = await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao?mes=2026-11', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(view);
+    expect(res.headers['cache-control']).toBe('no-store');
+    await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao', headers: { cookie } });
+    expect(asked).toEqual([[EMAIL, '2026-11'], [EMAIL, undefined]]);
+  });
+
+  it('put_entregas_uses_session_email_and_returns_204', async () => {
+    const calls: unknown[] = [];
+    const { app, cookie } = await setup({
+      desempenho: dep({ markDelivery: (e, i) => (calls.push([e, i]), 'ok') }),
+    });
+    const res = await app.inject({
+      method: 'PUT', url: '/api/desempenho/coordenacao/entregas', headers: { cookie },
+      payload: { mes: '2026-12', entrega: 'relatorio', status: 'cumprida', email: 'outro@x.com' },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(calls).toEqual([[EMAIL, { month: '2026-12', id: 'relatorio', status: 'cumprida', obs: '' }]]);
+  });
+
+  it('put_entregas_403_when_forbidden', async () => {
+    const { app, cookie } = await setup({ desempenho: dep() });
+    const res = await app.inject({
+      method: 'PUT', url: '/api/desempenho/coordenacao/entregas', headers: { cookie },
+      payload: { mes: '2026-12', entrega: 'relatorio', status: 'cumprida' },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('put_entregas_400_on_bad_body', async () => {
+    const { app, cookie } = await setup({ desempenho: dep({ markDelivery: () => 'ok' }) });
+    const bad = [
+      {}, { mes: '2026-12', entrega: 'x', status: 'cumprida' }, { mes: '2026-12', entrega: 'backlog', status: 'ok' },
+      { mes: 'dez', entrega: 'backlog', status: 'cumprida' },
+      { mes: '2026-12', entrega: 'backlog', status: 'cumprida', obs: 'a'.repeat(201) },
+    ];
+    for (const payload of bad) {
+      const res = await app.inject({ method: 'PUT', url: '/api/desempenho/coordenacao/entregas', headers: { cookie }, payload });
+      expect(res.statusCode, JSON.stringify(payload)).toBe(400);
+    }
+  });
+
+  it('put_entregas_400_when_service_says_invalid', async () => {
+    const { app, cookie } = await setup({ desempenho: dep({ markDelivery: () => 'invalid' }) });
+    const res = await app.inject({
+      method: 'PUT', url: '/api/desempenho/coordenacao/entregas', headers: { cookie },
+      payload: { mes: '2020-01', entrega: 'backlog', status: 'cumprida' },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('coordenacao_shell_route_serves_index', async () => {
+    const webDir = mkdtempSync(join(tmpdir(), 'painel-web-'));
+    writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
+    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
+    await app.ready();
+    for (const url of ['/painel/coordenacao', '/painel/coordenacao/']) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
+    }
   });
 });

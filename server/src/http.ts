@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import { z } from 'zod';
 import { registerAuth, type Mailer } from './auth.js';
-import type { DesempenhoView, TeamView } from './desempenho/service.js';
+import { DELIVERY_IDS, DELIVERY_STATUSES, type DeliveryId, type DeliveryStatus } from './desempenho/coordStore.js';
+import type { CoordView, DesempenhoView, TeamView } from './desempenho/service.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
 
@@ -17,9 +19,27 @@ export interface ServerDeps {
   messages?: (id: number) => Promise<ChatMessage[]>;
   isSupport?: (email: string) => boolean;
   isManager?: (email: string) => boolean;
+  isCoordinator?: (email: string) => boolean;
+  isPartner?: (email: string) => boolean;
   /** "Meu desempenho": numbers of the session's own person only (null = not in support); the team only for managers. */
-  desempenho?: { viewFor(email: string): DesempenhoView | null; teamView(email: string): TeamView | null };
+  desempenho?: {
+    viewFor(email: string): DesempenhoView | null;
+    teamView(email: string): TeamView | null;
+    coordView(email: string, month?: string): CoordView | null;
+    markDelivery(
+      email: string,
+      input: { month: string; id: DeliveryId; status: DeliveryStatus; obs: string },
+    ): 'ok' | 'forbidden' | 'invalid';
+  };
 }
+
+const MonthQuery = z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).optional() });
+const DeliveryBody = z.object({
+  mes: z.string().regex(/^\d{4}-\d{2}$/),
+  entrega: z.enum(DELIVERY_IDS as [DeliveryId, ...DeliveryId[]]),
+  status: z.enum(DELIVERY_STATUSES),
+  obs: z.string().max(200).default(''),
+});
 
 const HEARTBEAT_MS = 15_000;
 
@@ -33,6 +53,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     secureCookie: deps.secureCookie,
     ...(deps.isSupport ? { isSupport: deps.isSupport } : {}),
     ...(deps.isManager ? { isManager: deps.isManager } : {}),
+    ...(deps.isCoordinator ? { isCoordinator: deps.isCoordinator } : {}),
+    ...(deps.isPartner ? { isPartner: deps.isPartner } : {}),
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));
@@ -53,6 +75,28 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       const team = desempenho.teamView(app.sessionEmail(req)!);
       if (!team) return reply.code(403).send({ error: 'forbidden' });
       return team;
+    });
+    app.get('/api/desempenho/coordenacao', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const q = MonthQuery.safeParse(req.query);
+      const view = desempenho.coordView(app.sessionEmail(req)!, q.success ? q.data.mes : undefined);
+      if (!view) return reply.code(403).send({ error: 'forbidden' });
+      return view;
+    });
+    // Who is marking comes from the session only. A save failure throws -> 500 (the body, with obs, is never logged).
+    app.put('/api/desempenho/coordenacao/entregas', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const body = DeliveryBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: 'invalid_body' });
+      const r = desempenho.markDelivery(app.sessionEmail(req)!, {
+        month: body.data.mes,
+        id: body.data.entrega,
+        status: body.data.status,
+        obs: body.data.obs,
+      });
+      if (r === 'forbidden') return reply.code(403).send({ error: 'forbidden' });
+      if (r === 'invalid') return reply.code(400).send({ error: 'invalid_body' });
+      return reply.code(204).send();
     });
   }
 
@@ -109,6 +153,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     app.get('/painel/desempenho/', shell);
     app.get('/painel/equipe', shell);
     app.get('/painel/equipe/', shell);
+    app.get('/painel/coordenacao', shell);
+    app.get('/painel/coordenacao/', shell);
   }
 
   return app;

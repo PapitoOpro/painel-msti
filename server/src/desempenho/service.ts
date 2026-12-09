@@ -3,7 +3,7 @@ import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
 import { countBacklog } from './backlog.js';
-import { DELIVERY_IDS, type CoordStore, type DeliveryId, type DeliveryStatus } from './coordStore.js';
+import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus } from './coordStore.js';
 import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
 import type { PrazoStore } from './prazoStore.js';
@@ -194,7 +194,7 @@ const STALE_MS = 30 * 60_000;
 const OBS_MAX = 200;
 const COORD_TEAM_WEIGHT = 0.5;
 const DELIVERY_PCT = 12.5;
-const STATUSES: readonly string[] = ['cumprida', 'nao_cumprida', 'pendente'];
+const STATUSES: readonly string[] = DELIVERY_STATUSES;
 
 /** "2027-01" → "2026-12". */
 export function previousMonth(month: string): string {

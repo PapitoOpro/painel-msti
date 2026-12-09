@@ -6,7 +6,7 @@ import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
-import { isManager, loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
+import { isCoordinator, isManager, isPartner, loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
 import { createImapSync } from './collectors/bomcontroleMail.js';
 import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
 import { createWebTicketFetcher, type WebTicketFetcher } from './collectors/bomcontroleWeb.js';
@@ -85,6 +85,8 @@ const app = buildServer({
   messages: createMessagesFetcher(config),
   isSupport: (email) => supportPerson(loadMailboxes(mailboxesFile), email) !== null,
   isManager: (email) => isManager(loadMailboxes(mailboxesFile), email),
+  isCoordinator: (email) => isCoordinator(loadMailboxes(mailboxesFile), email),
+  isPartner: (email) => isPartner(loadMailboxes(mailboxesFile), email),
   desempenho,
 });
 
