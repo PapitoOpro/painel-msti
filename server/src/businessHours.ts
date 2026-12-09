@@ -32,3 +32,17 @@ export function businessMinutesBetween(from: Date, to: Date, holidays: string[])
   }
   return totalMs / 60_000;
 }
+
+/** Instant reached after `minutes` business minutes counted from `from` (deadline of a business-hours SLA). */
+export function addBusinessMinutes(from: Date, minutes: number, holidays: string[]): Date {
+  const start = local(from).getTime();
+  let left = minutes * 60_000;
+  for (let dayStart = start - (((start % DAY_MS) + DAY_MS) % DAY_MS); ; dayStart += DAY_MS) {
+    if (!isBusinessDay(new Date(dayStart), holidays)) continue;
+    const open = Math.max(start, dayStart + OPEN_MIN * 60_000);
+    const close = dayStart + CLOSE_MIN * 60_000;
+    const available = Math.max(0, close - open);
+    if (left <= available) return new Date(open + left + SP_OFFSET_MS);
+    left -= available;
+  }
+}

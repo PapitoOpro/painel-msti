@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { businessMinutesBetween, isBusinessTime } from '../src/businessHours.js';
+import { addBusinessMinutes, businessMinutesBetween, isBusinessTime } from '../src/businessHours.js';
 
 // America/Sao_Paulo = UTC-3. 2026-11-20 is a Friday; 11-22 Sunday; 11-23 Monday.
 const sp = (iso: string): Date => new Date(`${iso}-03:00`);
@@ -32,5 +32,18 @@ describe('businessHours', () => {
 
   it('returns_zero_when_to_is_before_from', () => {
     expect(businessMinutesBetween(sp('2026-11-20T11:00:00'), sp('2026-11-20T10:00:00'), [])).toBe(0);
+  });
+
+  it('add_business_minutes_skips_night_and_weekend', () => {
+    // Friday 17:30 + 60 business minutes = Monday 09:30.
+    expect(addBusinessMinutes(sp('2026-12-11T17:30:00'), 60, []).toISOString()).toBe(sp('2026-12-14T09:30:00').toISOString());
+  });
+
+  it('add_business_minutes_from_before_opening', () => {
+    expect(addBusinessMinutes(sp('2026-12-10T07:00:00'), 540, []).toISOString()).toBe(sp('2026-12-10T18:00:00').toISOString());
+  });
+
+  it('add_business_minutes_skips_holidays', () => {
+    expect(addBusinessMinutes(sp('2026-12-24T17:00:00'), 120, ['2026-12-25']).toISOString()).toBe(sp('2026-12-28T10:00:00').toISOString());
   });
 });
