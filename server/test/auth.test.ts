@@ -124,7 +124,7 @@ describe('auth', () => {
     const cookie = (await verify(EMAIL, sent[0]!.code)).cookies[0]!;
     const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { [cookie.name]: cookie.value } });
     expect(me.statusCode).toBe(200);
-    expect(me.json()).toEqual({ email: EMAIL });
+    expect(me.json()).toEqual({ email: EMAIL, suporte: false });
     expect(me.headers['cache-control']).toBe('no-store');
   });
 
@@ -135,5 +135,37 @@ describe('auth', () => {
     expect(cookie.name).toBe('painel_session');
     expect(cookie.value).toBe('');
     expect(cookie.maxAge).toBe(0);
+  });
+
+  async function meWith(isSupport: (email: string) => boolean): Promise<unknown> {
+    const other = Fastify();
+    let n = 0;
+    const codes: string[] = [];
+    registerAuth(other, {
+      allowedEmails: [EMAIL],
+      sessionSecret: 'x'.repeat(32),
+      mailer: { sendCode: async (_to, code) => void codes.push(code) },
+      secureCookie: false,
+      isSupport,
+    });
+    await other.ready();
+    await other.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
+    const c = (await other.inject({ method: 'POST', url: '/auth/verify', payload: { email: EMAIL, code: codes[n++] } })).cookies[0]!;
+    const body = (await other.inject({ method: 'GET', url: '/auth/me', cookies: { [c.name]: c.value } })).json();
+    await other.close();
+    return body;
+  }
+
+  it('auth_me_reports_suporte_true_only_for_support', async () => {
+    expect(await meWith((e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: true });
+    expect(await meWith(() => false)).toEqual({ email: EMAIL, suporte: false });
+  });
+
+  it('auth_me_suporte_false_when_isSupport_throws', async () => {
+    expect(
+      await meWith(() => {
+        throw new Error('cannot read mailboxes file');
+      }),
+    ).toEqual({ email: EMAIL, suporte: false });
   });
 });

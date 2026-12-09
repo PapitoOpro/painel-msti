@@ -14,6 +14,7 @@ export interface ServerDeps {
   secureCookie?: boolean;
   webDir?: string;
   messages?: (id: number) => Promise<ChatMessage[]>;
+  isSupport?: (email: string) => boolean;
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -26,6 +27,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     sessionSecret: deps.sessionSecret,
     mailer: deps.mailer,
     secureCookie: deps.secureCookie,
+    ...(deps.isSupport ? { isSupport: deps.isSupport } : {}),
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));

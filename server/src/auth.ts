@@ -12,11 +12,15 @@ export interface AuthOptions {
   mailer: Mailer;
   now?: () => number;
   secureCookie?: boolean;
+  /** Whether the e-mail belongs to the support team; errors count as "no". */
+  isSupport?: (email: string) => boolean;
 }
 
 declare module 'fastify' {
   interface FastifyInstance {
     requireSession: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    /** E-mail of a valid session, or null. */
+    sessionEmail: (req: FastifyRequest) => string | null;
   }
 }
 
@@ -76,6 +80,16 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     return email;
   };
 
+  app.decorate('sessionEmail', sessionEmail);
+
+  const isSupport = (email: string): boolean => {
+    try {
+      return opts.isSupport?.(email) ?? false;
+    } catch {
+      return false;
+    }
+  };
+
   app.decorate('requireSession', async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!sessionEmail(req)) await reply.code(401).send({ error: 'unauthorized' });
   });
@@ -85,7 +99,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     void reply.header('cache-control', 'no-store');
     const email = sessionEmail(req);
     if (!email) return reply.code(401).send({ error: 'unauthorized' });
-    return { email };
+    return { email, suporte: isSupport(email) };
   });
 
   app.post('/auth/logout', async (_req, reply) => {

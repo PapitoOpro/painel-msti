@@ -13,6 +13,10 @@ const schema = z.array(
     name: z.string().min(1),
     /** tecnico: in the support queue. apoio: can transfer tickets but is not counted as an agent. */
     role: z.enum(['tecnico', 'apoio']).default('tecnico'),
+    /** In the support team: sees "Meu desempenho" against the support goals. */
+    suporte: z.boolean().default(false),
+    /** Agent name in Wootdesk when it differs from the Bom Controle name. */
+    wootdeskName: z.string().min(1).optional(),
   }),
 );
 
@@ -31,4 +35,10 @@ export function loadMailboxes(path: string): Mailbox[] {
     throw new Error(`bomcontrole: invalid mailboxes file: ${parsed.error.issues.map((i) => i.path.join('.')).join(', ')}`);
   }
   return parsed.data;
+}
+
+/** The support member logged in with this e-mail, or null (not listed or not in support). */
+export function supportPerson(mailboxes: Mailbox[], email: string): Mailbox | null {
+  const e = email.toLowerCase();
+  return mailboxes.find((m) => m.email === e && m.suporte) ?? null;
 }

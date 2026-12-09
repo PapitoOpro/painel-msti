@@ -6,7 +6,7 @@ import { createSmtpMailer } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
-import { loadMailboxes } from './collectors/bomcontroleMailboxes.js';
+import { loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
 import { createImapSync } from './collectors/bomcontroleMail.js';
 import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
 import { createWebTicketFetcher } from './collectors/bomcontroleWeb.js';
@@ -21,13 +21,15 @@ const config = loadConfig(process.env);
 // e-mail (exact, once a day) plus the ticket notification e-mails of the mailboxes in data/mailboxes.json (live).
 const store = new Store();
 
+const mailboxesFile = join(config.dataDir, 'mailboxes.json');
+
 const boardFetcher = config.web ? createWebTicketFetcher(config.web) : undefined;
 
 const collectors: Collector<unknown>[] = [
   createWootdeskCollector(config),
   createThreeCxCollector(config),
   createBomControleCollector({
-    loadMailboxes: () => loadMailboxes(join(config.dataDir, 'mailboxes.json')),
+    loadMailboxes: () => loadMailboxes(mailboxesFile),
     sync: createImapSync(config.imap, config.bomcontrole.senders),
     log: new EventLog(join(config.dataDir, 'bomcontrole-events.json')),
     ...(boardFetcher ? { fetchLive: boardFetcher } : {}),
@@ -45,6 +47,7 @@ const app = buildServer({
   sessionSecret: config.sessionSecret,
   webDir: resolve(process.cwd(), '../web/dist'),
   messages: createMessagesFetcher(config),
+  isSupport: (email) => supportPerson(loadMailboxes(mailboxesFile), email) !== null,
 });
 
 const shutdown = async (): Promise<void> => {
