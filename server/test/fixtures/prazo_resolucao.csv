@@ -1,0 +1,8 @@
+﻿CodigoTicket;TituloTicket;DescricaoTicket;CodigoResponsavel;NomeResponsavel;NomePrioridade;TipoTicket;Prioridade;TextoResposta;ApenasInternoResposta;NomeEtapaAtual;NomeStatusAtual;CodigoCliente;NomeCliente;DataUltimaIteracao;QuantidadeIteracoes;DataCriacao;DataPrevisao;DataConclusao;Excluido;DataAbertura;Reaberto;TipoOcorrencia
+5001;IMPRESSORA NAO IMPRIME;<p>Cliente relata falha</p>;11;Victor;Normal;Pergunta;Normal;Resolvido;False;Fechado;Fechado;900;Padaria Exemplo Ltda;01/12/2026 09:30:00;2;01/12/2026 09:00:05;;03/12/2026 06:00:19;False;01/12/2026 09:00:00;False;Suporte PDV
+5002;ERRO; NO CAIXA;<p>linha um; com ponto e virgula</p>
+123;abc linha que parece chamado
+<span style="color: red; font-weight: bold">#999</span>;12;Gabriela Rocha;Normal;Pergunta;Normal;<p>resposta
+em duas linhas; ok</p>;False;Feito;Feito;901;Mercado Ficticio;02/12/2026 14:00:00;3;02/12/2026 10:00:10;;04/12/2026 06:00:20;False;02/12/2026 10:00:00;False;Suporte Chef Web
+5003;SISTEMA PARADO;Sem acesso;13;Rildo;Critica;Pergunta;Critica;Em analise;False;Fazendo;Fazendo;902;Bar Modelo;03/12/2026 11:00:00;1;03/12/2026 08:47:46;;;False;03/12/2026 08:47:04;False;Arquivos Fiscais
+5004;DUPLICADO;Aberto por engano;14;Thiago;Normal;Pergunta;Normal;;False;Fechado;Fechado;903;Restaurante Teste;04/12/2026 09:10:00;1;04/12/2026 09:05:00;;06/12/2026 06:00:00;True;04/12/2026 09:05:00;False;Suporte PDV
