@@ -16,6 +16,10 @@ export interface AuthOptions {
   isSupport?: (email: string) => boolean;
   /** Whether the e-mail may see the whole team; errors count as "no". */
   isManager?: (email: string) => boolean;
+  /** Whether the e-mail is the support coordinator; errors count as "no". */
+  isCoordinator?: (email: string) => boolean;
+  /** Whether the e-mail is a partner (sócio); errors count as "no". */
+  isPartner?: (email: string) => boolean;
 }
 
 declare module 'fastify' {
@@ -101,7 +105,13 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     void reply.header('cache-control', 'no-store');
     const email = sessionEmail(req);
     if (!email) return reply.code(401).send({ error: 'unauthorized' });
-    return { email, suporte: safely(opts.isSupport, email), gestor: safely(opts.isManager, email) };
+    return {
+      email,
+      suporte: safely(opts.isSupport, email),
+      gestor: safely(opts.isManager, email),
+      coordenador: safely(opts.isCoordinator, email),
+      socio: safely(opts.isPartner, email),
+    };
   });
 
   app.post('/auth/logout', async (_req, reply) => {

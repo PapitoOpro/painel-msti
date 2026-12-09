@@ -124,7 +124,7 @@ describe('auth', () => {
     const cookie = (await verify(EMAIL, sent[0]!.code)).cookies[0]!;
     const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { [cookie.name]: cookie.value } });
     expect(me.statusCode).toBe(200);
-    expect(me.json()).toEqual({ email: EMAIL, suporte: false, gestor: false });
+    expect(me.json()).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
     expect(me.headers['cache-control']).toBe('no-store');
   });
 
@@ -137,7 +137,11 @@ describe('auth', () => {
     expect(cookie.maxAge).toBe(0);
   });
 
-  async function meWith(isSupport: (email: string) => boolean, isManager?: (email: string) => boolean): Promise<unknown> {
+  async function meWith(
+    isSupport: (email: string) => boolean,
+    isManager?: (email: string) => boolean,
+    extra: { isCoordinator?: (email: string) => boolean; isPartner?: (email: string) => boolean } = {},
+  ): Promise<unknown> {
     const other = Fastify();
     let n = 0;
     const codes: string[] = [];
@@ -148,6 +152,7 @@ describe('auth', () => {
       secureCookie: false,
       isSupport,
       ...(isManager ? { isManager } : {}),
+      ...extra,
     });
     await other.ready();
     await other.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
@@ -158,8 +163,8 @@ describe('auth', () => {
   }
 
   it('auth_me_reports_suporte_true_only_for_support', async () => {
-    expect(await meWith((e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: true, gestor: false });
-    expect(await meWith(() => false)).toEqual({ email: EMAIL, suporte: false, gestor: false });
+    expect(await meWith((e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: true, gestor: false, coordenador: false, socio: false });
+    expect(await meWith(() => false)).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
   });
 
   it('auth_me_suporte_false_when_isSupport_throws', async () => {
@@ -167,11 +172,11 @@ describe('auth', () => {
       await meWith(() => {
         throw new Error('cannot read mailboxes file');
       }),
-    ).toEqual({ email: EMAIL, suporte: false, gestor: false });
+    ).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
   });
 
   it('auth_me_reports_gestor_and_survives_errors', async () => {
-    expect(await meWith(() => false, (e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: false, gestor: true });
+    expect(await meWith(() => false, (e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: false, gestor: true, coordenador: false, socio: false });
     expect(
       await meWith(
         () => false,
@@ -179,6 +184,26 @@ describe('auth', () => {
           throw new Error('cannot read mailboxes file');
         },
       ),
-    ).toEqual({ email: EMAIL, suporte: false, gestor: false });
+    ).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
+  });
+
+  it('me_reports_coordinator_and_partner', async () => {
+    expect(await meWith(() => false, undefined, { isCoordinator: () => true, isPartner: () => false })).toEqual({
+      email: EMAIL,
+      suporte: false,
+      gestor: false,
+      coordenador: true,
+      socio: false,
+    });
+    const boom = (): boolean => {
+      throw new Error('cannot read mailboxes file');
+    };
+    expect(await meWith(() => false, undefined, { isCoordinator: boom, isPartner: boom })).toEqual({
+      email: EMAIL,
+      suporte: false,
+      gestor: false,
+      coordenador: false,
+      socio: false,
+    });
   });
 });

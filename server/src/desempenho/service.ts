@@ -245,7 +245,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       const support = mailboxes.filter((m) => m.suporte).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
       const inputs = support.map((m) => inputsFor(m, at));
       const month = spMonth(at);
-      const team: Mailbox = { email: '', pass: '', name: 'Equipe', role: 'apoio', suporte: false, gestor: false };
+      const team: Mailbox = { email: '', pass: '', name: 'Equipe', role: 'apoio', suporte: false, gestor: false, coordenador: false, socio: false };
       return {
         month,
         people: support.map((m, i) => buildView(m, inputs[i]!)),

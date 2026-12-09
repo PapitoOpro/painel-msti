@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isManager, loadMailboxes, supportPerson } from '../src/collectors/bomcontroleMailboxes.js';
+import { isCoordinator, isManager, isPartner, loadMailboxes, supportPerson } from '../src/collectors/bomcontroleMailboxes.js';
 
 function file(content: unknown): string {
   const p = join(mkdtempSync(join(tmpdir(), 'mbx-')), 'mailboxes.json');
@@ -40,5 +40,26 @@ describe('mailboxes', () => {
     expect(isManager(list, 'KAUE@mstiautomacao.com.br')).toBe(true);
     expect(isManager(list, 'victor@mstiautomacao.com.br')).toBe(false);
     expect(isManager(list, 'ninguem@mstiautomacao.com.br')).toBe(false);
+  });
+
+  it('coordinator_and_partner_flags_default_false', () => {
+    const list = loadMailboxes(file([{ email: 'victor@mstiautomacao.com.br', name: 'Victor' }]));
+    expect(list[0]!.coordenador).toBe(false);
+    expect(list[0]!.socio).toBe(false);
+  });
+
+  it('is_coordinator_and_partner_match_case_insensitive', () => {
+    const list = loadMailboxes(
+      file([
+        { email: 'rafael@x.com', name: 'Rafael', coordenador: true },
+        { email: 'socio@x.com', name: 'Sócio', socio: true },
+        { email: 'victor@x.com', name: 'Victor' },
+      ]),
+    );
+    expect(isCoordinator(list, 'Rafael@X.com')).toBe(true);
+    expect(isCoordinator(list, 'socio@x.com')).toBe(false);
+    expect(isPartner(list, 'SOCIO@x.com')).toBe(true);
+    expect(isPartner(list, 'rafael@x.com')).toBe(false);
+    expect(isPartner(list, 'ninguem@x.com')).toBe(false);
   });
 });
