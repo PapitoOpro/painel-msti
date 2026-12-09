@@ -118,4 +118,22 @@ describe('auth', () => {
     expect(handle.stats().buckets).toBeLessThanOrEqual(1);
     await swept.close();
   });
+  it('me_returns_the_session_email_or_401', async () => {
+    expect((await app.inject({ method: 'GET', url: '/auth/me' })).statusCode).toBe(401);
+    await request(EMAIL);
+    const cookie = (await verify(EMAIL, sent[0]!.code)).cookies[0]!;
+    const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { [cookie.name]: cookie.value } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toEqual({ email: EMAIL });
+    expect(me.headers['cache-control']).toBe('no-store');
+  });
+
+  it('logout_clears_the_session_cookie', async () => {
+    const res = await app.inject({ method: 'POST', url: '/auth/logout' });
+    expect(res.statusCode).toBe(204);
+    const cookie = res.cookies[0]!;
+    expect(cookie.name).toBe('painel_session');
+    expect(cookie.value).toBe('');
+    expect(cookie.maxAge).toBe(0);
+  });
 });

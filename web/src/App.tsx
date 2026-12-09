@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BomControlePanel } from './components/BomControlePanel';
-import { Login } from './components/Login';
 import { SourceCard } from './components/SourceCard';
+import { TechBar } from './components/TechBar';
 import { ThreeCxPanel } from './components/ThreeCxPanel';
 import { WootdeskPanel } from './components/WootdeskPanel';
 import { useAlerts } from './hooks/useAlerts';
@@ -21,12 +21,18 @@ export default function App() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  if (authRequired) return <Login onDone={() => location.reload()} />;
+  useEffect(() => {
+    // Login único da área técnica: volta para cá depois de entrar.
+    if (authRequired) location.assign('/?next=/painel');
+  }, [authRequired]);
+
+  if (authRequired) return null;
 
   return (
+    <>
+    <TechBar current="painel" />
     <div className="shell">
       <header className="top">
-        <span className="logo-tile logo-tile--mark"><img src="/logo-mark.svg" alt="MSTI do Brasil" /></span>
         <h1>Painel de operação</h1>
         {stale && <span className="badge">Dados desatualizados</span>}
         <button onClick={() => setMuted(!muted)}>{muted ? '🔕 Som desligado' : '🔔 Som'}</button>
@@ -49,5 +55,6 @@ export default function App() {
         </main>
       )}
     </div>
+    </>
   );
 }
