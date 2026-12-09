@@ -67,6 +67,12 @@ const envSchema = z.object({
     .string()
     .default('Feito,Pago,Fechado')
     .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
+  // "Meu desempenho": ticket types that are projects (out of the support deadline) and how often numbers refresh.
+  DESEMPENHO_PROJECT_TYPES: z
+    .string()
+    .default('Instalação,Atualização,Reinstalação,Treinamento,Acompanhamento inicial,Reativação,Troca de CNPJ')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
+  DESEMPENHO_REFRESH_MS: z.coerce.number().int().min(60_000).default(600_000),
 });
 
 export interface Config {
@@ -87,6 +93,7 @@ export interface Config {
   /** Bom Controle web login and browser settings; null when no login is configured. */
   web: { user: string; pass: string; chromePath?: string; noSandbox: boolean } | null;
   bomcontrole: { senders: string[]; reportSender: string; closedStages: string[]; autoCloseDays: number };
+  desempenho: { projectTypes: string[]; refreshMs: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -111,5 +118,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     dataDir: e.DATA_DIR,
     web: e.BOMCONTROLE_USER && e.BOMCONTROLE_PASS ? { user: e.BOMCONTROLE_USER, pass: e.BOMCONTROLE_PASS, ...(e.CHROME_PATH ? { chromePath: e.CHROME_PATH } : {}), noSandbox: e.BROWSER_NO_SANDBOX } : null,
     bomcontrole: { senders: e.BOMCONTROLE_SENDERS, reportSender: e.BOMCONTROLE_REPORT_SENDER, closedStages: e.BOMCONTROLE_CLOSED_STAGES, autoCloseDays: e.BOMCONTROLE_AUTOCLOSE_DAYS },
+    desempenho: { projectTypes: e.DESEMPENHO_PROJECT_TYPES, refreshMs: e.DESEMPENHO_REFRESH_MS },
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWootdeskStats } from '../src/desempenho/wootdeskStats.js';
 
-const cfg = { url: 'https://woot.test', accountId: 3, token: 't' };
+const cfg = { url: 'https://woot.test', accountId: '3', token: 't' };
 const unix = (iso: string): number => Date.parse(`${iso}-03:00`) / 1000;
 const NOW = new Date('2026-12-09T15:00:00-03:00');
 

@@ -4,10 +4,15 @@ export type Situation = 'atingida' | 'quase' | 'atencao' | 'abaixo';
 export const MIN_CASES = 5;
 
 /** Bands of the support goals guide (result relative to the target), without the money. */
+export function ratio(result: number, target: number, kind: 'min' | 'max'): number {
+  if (kind === 'min') return result / target;
+  return result <= target ? 1 : target / result;
+}
+
 export function situation(result: number, target: number, kind: 'min' | 'max'): Situation {
-  const ratio = kind === 'min' ? result / target : result <= target ? 1 : target / result;
-  if (ratio >= 1) return 'atingida';
-  if (ratio >= 0.9) return 'quase';
-  if (ratio >= 0.7) return 'atencao';
+  const r = ratio(result, target, kind);
+  if (r >= 1) return 'atingida';
+  if (r >= 0.9) return 'quase';
+  if (r >= 0.7) return 'atencao';
   return 'abaixo';
 }

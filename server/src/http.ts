@@ -3,6 +3,7 @@ import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { registerAuth, type Mailer } from './auth.js';
+import type { DesempenhoView } from './desempenho/service.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
 
@@ -15,6 +16,8 @@ export interface ServerDeps {
   webDir?: string;
   messages?: (id: number) => Promise<ChatMessage[]>;
   isSupport?: (email: string) => boolean;
+  /** "Meu desempenho": numbers of the session's own person only; null = not in support. */
+  desempenho?: { viewFor(email: string): DesempenhoView | null };
 }
 
 const HEARTBEAT_MS = 15_000;
@@ -33,6 +36,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.get('/healthz', async () => ({ status: 'ok' }));
 
   app.get('/api/snapshot', { preHandler: app.requireSession }, async () => deps.store.get());
+
+  const desempenho = deps.desempenho;
+  if (desempenho) {
+    // The person comes from the session only; nothing in the request can ask for someone else.
+    app.get('/api/desempenho', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const view = desempenho.viewFor(app.sessionEmail(req)!);
+      if (!view) return reply.code(403).send({ error: 'forbidden' });
+      return view;
+    });
+  }
 
   const messages = deps.messages;
   if (messages) {
@@ -83,6 +97,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const shell = (_req: unknown, reply: { sendFile: (f: string) => unknown }) => reply.sendFile('index.html');
     app.get('/painel', shell);
     app.get('/painel/', shell);
+    app.get('/painel/desempenho', shell);
+    app.get('/painel/desempenho/', shell);
   }
 
   return app;

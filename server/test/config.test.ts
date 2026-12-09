@@ -31,6 +31,15 @@ describe('loadConfig', () => {
     expect(() => loadConfig(rest)).toThrow(/WOOTDESK_TOKEN/);
   });
 
+  it('desempenho_defaults_and_parsing', () => {
+    expect(loadConfig(full).desempenho).toEqual({
+      projectTypes: ['Instalação', 'Atualização', 'Reinstalação', 'Treinamento', 'Acompanhamento inicial', 'Reativação', 'Troca de CNPJ'],
+      refreshMs: 600000,
+    });
+    const cfg = loadConfig({ ...full, DESEMPENHO_PROJECT_TYPES: 'Instalação, Projeto', DESEMPENHO_REFRESH_MS: '300000' });
+    expect(cfg.desempenho).toEqual({ projectTypes: ['Instalação', 'Projeto'], refreshMs: 300000 });
+  });
+
   it('sla_defaults_and_parsing', () => {
     const def = loadConfig(full);
     expect(def.sla).toEqual({ limitMin: 10, holidays: [] });

@@ -9,7 +9,12 @@ import { EventLog } from './collectors/bomcontroleLog.js';
 import { loadMailboxes, supportPerson } from './collectors/bomcontroleMailboxes.js';
 import { createImapSync } from './collectors/bomcontroleMail.js';
 import { createMailboxReportFetcher, isAgentReport } from './collectors/bomcontroleReport.js';
-import { createWebTicketFetcher } from './collectors/bomcontroleWeb.js';
+import { createWebTicketFetcher, type WebTicketFetcher } from './collectors/bomcontroleWeb.js';
+import { PrazoStore } from './desempenho/prazoStore.js';
+import { isPrazoReport } from './desempenho/prazoCsv.js';
+import { ReopenTracker } from './desempenho/reopens.js';
+import { createDesempenhoService } from './desempenho/service.js';
+import { createWootdeskStats } from './desempenho/wootdeskStats.js';
 import { createThreeCxCollector } from './collectors/threecx.js';
 import { createWootdeskCollector } from './collectors/wootdesk.js';
 import { createMessagesFetcher } from './collectors/wootdeskMessages.js';
@@ -23,7 +28,33 @@ const store = new Store();
 
 const mailboxesFile = join(config.dataDir, 'mailboxes.json');
 
-const boardFetcher = config.web ? createWebTicketFetcher(config.web) : undefined;
+const desempenho = createDesempenhoService({
+  loadMailboxes: () => loadMailboxes(mailboxesFile),
+  // Same subject prefix as "Tickets por agente": told apart by the CSV header.
+  fetchCsv: createMailboxReportFetcher(config.reportMailbox, config.bomcontrole.reportSender, { encoding: 'utf-8', accept: isPrazoReport }),
+  prazo: new PrazoStore(join(config.dataDir, 'desempenho-chamados.json')),
+  reopens: new ReopenTracker(join(config.dataDir, 'desempenho-reaberturas.json')),
+  woot: createWootdeskStats(config.wootdesk, config.sla.holidays),
+  rules: { holidays: config.sla.holidays, projectTypes: config.desempenho.projectTypes },
+  closedStages: config.bomcontrole.closedStages,
+});
+
+const rawBoard = config.web ? createWebTicketFetcher(config.web) : undefined;
+// Every board reading also feeds "Meu desempenho" (reopens, carry-over tickets closing).
+const boardFetcher: WebTicketFetcher | undefined = rawBoard
+  ? Object.assign(
+      async () => {
+        const tickets = await rawBoard();
+        try {
+          desempenho.onBoard(tickets);
+        } catch (err) {
+          logger.warn({ error: err instanceof Error ? err.message : String(err) }, 'desempenho: board update failed');
+        }
+        return tickets;
+      },
+      { close: () => rawBoard.close() },
+    )
+  : undefined;
 
 const collectors: Collector<unknown>[] = [
   createWootdeskCollector(config),
@@ -40,6 +71,8 @@ const collectors: Collector<unknown>[] = [
 ];
 
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);
+void desempenho.refresh();
+const desempenhoTimer = setInterval(() => void desempenho.refresh(), config.desempenho.refreshMs);
 const app = buildServer({
   store,
   mailer: createSmtpMailer(config.smtp),
@@ -48,10 +81,12 @@ const app = buildServer({
   webDir: resolve(process.cwd(), '../web/dist'),
   messages: createMessagesFetcher(config),
   isSupport: (email) => supportPerson(loadMailboxes(mailboxesFile), email) !== null,
+  desempenho,
 });
 
 const shutdown = async (): Promise<void> => {
   scheduler.stop();
+  clearInterval(desempenhoTimer);
   await boardFetcher?.close();
   await app.close();
   process.exit(0);

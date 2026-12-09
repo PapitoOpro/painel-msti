@@ -10,7 +10,7 @@ import type { Mailer } from '../src/auth.js';
 const EMAIL = 'gestor@mstiautomacao.com.br';
 let app: FastifyInstance | undefined;
 
-async function setup(): Promise<{ app: FastifyInstance; store: Store; cookie: string }> {
+async function setup(extra: Partial<Parameters<typeof buildServer>[0]> = {}): Promise<{ app: FastifyInstance; store: Store; cookie: string }> {
   const store = new Store();
   const sent: string[] = [];
   const mailer: Mailer = { sendCode: async (_to, code) => void sent.push(code) };
@@ -20,6 +20,7 @@ async function setup(): Promise<{ app: FastifyInstance; store: Store; cookie: st
     allowedEmails: [EMAIL],
     sessionSecret: 'x'.repeat(32),
     secureCookie: false,
+    ...extra,
   });
   await app.ready();
   await app.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
@@ -95,10 +96,36 @@ describe('http', () => {
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
     app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
     await app.ready();
-    for (const url of ['/', '/painel', '/painel/']) {
+    for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/']) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('id="root"');
     }
+  });
+
+  it('desempenho_requires_session', async () => {
+    const { app } = await setup({ desempenho: { viewFor: () => null } });
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho' })).statusCode).toBe(401);
+  });
+
+  it('desempenho_403_for_non_support', async () => {
+    const { app, cookie } = await setup({ desempenho: { viewFor: () => null } });
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho', headers: { cookie } })).statusCode).toBe(403);
+  });
+
+  it('desempenho_returns_only_session_person', async () => {
+    const asked: string[] = [];
+    const view = { person: 'Gestor', month: '2026-12', metrics: [], satisfacaoMedia: null, lockWarning: false, focus: [], toFinish: [] };
+    const { app, cookie } = await setup({ desempenho: { viewFor: (e) => (asked.push(e), view) } });
+    const res = await app.inject({ method: 'GET', url: '/api/desempenho?email=outro@mstiautomacao.com.br', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(view);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(asked).toEqual([EMAIL]);
+  });
+
+  it('desempenho_404_when_not_configured', async () => {
+    const { app, cookie } = await setup();
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho', headers: { cookie } })).statusCode).toBe(404);
   });
 });
