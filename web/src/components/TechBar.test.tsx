@@ -37,4 +37,19 @@ describe('TechBar', () => {
     await waitFor(() => expect(go).toHaveBeenCalledWith('/'));
     expect(f).toHaveBeenLastCalledWith('/auth/logout', expect.objectContaining({ method: 'POST' }));
   });
+
+  it('shows_meu_desempenho_only_for_support', async () => {
+    f.mockResolvedValue(Response.json({ email: 'victor@mstiautomacao.com.br', suporte: true }));
+    render(<TechBar current="desempenho" />);
+    const link = await screen.findByRole('link', { name: 'Meu desempenho' });
+    expect(link.getAttribute('href')).toBe('/painel/desempenho');
+    expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('hides_meu_desempenho_outside_support', async () => {
+    f.mockResolvedValue(Response.json({ email: 'rafael@mstiautomacao.com.br', suporte: false }));
+    render(<TechBar current="painel" />);
+    await screen.findByText('rafael@mstiautomacao.com.br');
+    expect(screen.queryByRole('link', { name: 'Meu desempenho' })).toBeNull();
+  });
 });

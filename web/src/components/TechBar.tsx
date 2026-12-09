@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 
-type Tool = 'painel' | 'ferramentas';
+type Tool = 'painel' | 'ferramentas' | 'desempenho';
 
-const TOOLS: { id: Tool; label: string; href: string }[] = [
+const TOOLS: { id: Tool; label: string; href: string; supportOnly?: boolean }[] = [
   { id: 'painel', label: 'Painel', href: '/painel' },
   { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas/' },
+  { id: 'desempenho', label: 'Meu desempenho', href: '/painel/desempenho', supportOnly: true },
 ];
 
 interface Props {
@@ -15,13 +16,14 @@ interface Props {
 
 /** Barra comum da área técnica; as Ferramentas (TOTVS) repetem a mesma marcação e classes. */
 export function TechBar({ current, navigate = (url) => location.assign(url) }: Props) {
-  const [email, setEmail] = useState<string | null>(null);
+  const [me, setMe] = useState<{ email: string; suporte?: boolean } | null>(null);
+  const email = me?.email ?? null;
 
   useEffect(() => {
     const ctrl = new AbortController();
     fetch('/auth/me', { signal: ctrl.signal, credentials: 'same-origin' })
-      .then(async (res) => (res.ok ? ((await res.json()) as { email: string }).email : null))
-      .then(setEmail)
+      .then(async (res) => (res.ok ? ((await res.json()) as { email: string; suporte?: boolean }) : null))
+      .then(setMe)
       .catch(() => undefined);
     return () => ctrl.abort();
   }, []);
@@ -41,7 +43,7 @@ export function TechBar({ current, navigate = (url) => location.assign(url) }: P
         <span>Área técnica</span>
       </a>
       <div className="techbar__nav">
-        {TOOLS.map((t) => (
+        {TOOLS.filter((t) => !t.supportOnly || me?.suporte).map((t) => (
           <a key={t.id} href={t.href} aria-current={t.id === current ? 'page' : undefined}>
             {t.label}
           </a>

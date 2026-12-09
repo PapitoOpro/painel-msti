@@ -128,3 +128,36 @@ export interface Snapshot {
   bomcontrole: SourceState<BomControleData>;
   threecx: SourceState<ThreeCxData>;
 }
+
+export type Situation = 'atingida' | 'quase' | 'atencao' | 'abaixo';
+export type MetricId = 'prazo' | 'reabertura' | 'primeiraResposta' | 'satisfacao' | 'respondidas';
+
+/** Same shape as the server's DesempenhoView (server/src/desempenho/service.ts). */
+export interface MetricView {
+  id: MetricId;
+  value: number | null;
+  target: number;
+  kind: 'min' | 'max';
+  cases: number;
+  fewCases: boolean;
+  situation: Situation | null;
+  available: boolean;
+  updatedAt: string | null;
+}
+
+export interface ToFinish {
+  id: number;
+  priority: string;
+  overdueMin: number;
+  dueToday: boolean;
+}
+
+export interface DesempenhoView {
+  person: string;
+  month: string;
+  metrics: MetricView[];
+  satisfacaoMedia: number | null;
+  lockWarning: boolean;
+  focus: MetricId[];
+  toFinish: ToFinish[];
+}

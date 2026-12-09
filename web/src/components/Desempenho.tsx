@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from 'react';
+import type { DesempenhoView, MetricId, MetricView, Situation, ToFinish } from '../types';
+import { TechBar } from './TechBar';
+
+const LABEL: Record<MetricId, string> = {
+  prazo: 'Chamados no prazo',
+  reabertura: 'Reabertura',
+  primeiraResposta: '1ª resposta em até 30 min',
+  satisfacao: 'Satisfação (notas 4 e 5)',
+  respondidas: 'Pesquisas respondidas',
+};
+const SITUATION: Record<Situation, string> = { atingida: '✔', quase: 'quase lá', atencao: 'atenção', abaixo: 'abaixo' };
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const PRIORITY: Record<string, string> = { Critica: 'Crítica' };
+const BUSINESS_DAY_MIN = 540;
+
+const monthName = (ym: string): string => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym;
+const time = (iso: string): string => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+
+function late(min: number): string {
+  if (min >= BUSINESS_DAY_MIN) {
+    const days = Math.floor(min / BUSINESS_DAY_MIN);
+    return `${days} ${days === 1 ? 'dia útil' : 'dias úteis'} atrasado`;
+  }
+  return `${Math.max(1, Math.round(min / 60))} h úteis atrasado`;
+}
+
+const finishText = (t: ToFinish): string => `#${t.id} ${PRIORITY[t.priority] ?? t.priority}, ${t.dueToday ? 'vence hoje' : late(t.overdueMin)}`;
+
+function Metric({ m, lock }: { m: MetricView; lock: boolean }) {
+  const target = `${m.kind === 'min' ? 'meta' : 'máx'} ${m.target}%`;
+  let body;
+  if (!m.available) body = <span className="perf__note">sem dados agora</span>;
+  else if (m.fewCases || m.value === null) body = <span className="perf__note">poucos casos ainda</span>;
+  else
+    body = (
+      <>
+        <span className="perf__bar" aria-hidden="true">
+          <span className={`perf__fill perf__fill--${m.situation ?? 'none'}`} style={{ width: `${Math.min(100, m.value)}%` }} />
+        </span>
+        <strong className="perf__value">{Math.round(m.value)}%</strong>
+        <span className="perf__target">{target}</span>
+        {m.situation && <span className={`perf__sit perf__sit--${m.situation}`}>{SITUATION[m.situation]}</span>}
+      </>
+    );
+  return (
+    <li className="perf__row">
+      <span className="perf__label">{LABEL[m.id]}</span>
+      <span className="perf__data">{body}</span>
+      {lock && <small className="perf__lock">Com satisfação abaixo de 4,0, esta meta não conta.</small>}
+    </li>
+  );
+}
+
+interface Props {
+  navigate?: (url: string) => void;
+}
+
+/** "Meu desempenho": the logged-in support member's own numbers against the support goals. */
+export function Desempenho({ navigate = (url) => location.assign(url) }: Props) {
+  const [view, setView] = useState<DesempenhoView | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Loaded once: a new navigate function on each render must not refetch.
+  const go = useRef(navigate);
+  go.current = navigate;
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch('/api/desempenho', { signal: ctrl.signal, credentials: 'same-origin' })
+      .then(async (res) => {
+        if (res.status === 401) return go.current('/?next=/painel/desempenho');
+        if (res.status === 403) return go.current('/painel');
+        if (!res.ok) throw new Error(`http ${res.status}`);
+        setView((await res.json()) as DesempenhoView);
+      })
+      .catch((err: unknown) => {
+        if (!ctrl.signal.aborted) setFailed(Boolean(err));
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  const updated = view?.metrics
+    .map((m) => m.updatedAt)
+    .filter((u): u is string => u !== null)
+    .sort()
+    .at(-1);
+  const allMet = view !== null && view.metrics.length > 0 && view.metrics.every((m) => m.situation === 'atingida');
+
+  return (
+    <>
+      <TechBar current="desempenho" />
+      <div className="shell perf">
+        {failed && <p className="banner banner--bad">Não foi possível carregar agora. Tente de novo em instantes.</p>}
+        {view && (
+          <>
+            <header className="top">
+              <h1>Meu desempenho · {monthName(view.month)}</h1>
+              {updated && <span className="perf__updated">atualizado {time(updated)}</span>}
+            </header>
+            <section className="card">
+              <ul className="perf__list">
+                {view.metrics.map((m) => (
+                  <Metric key={m.id} m={m} lock={m.id === 'primeiraResposta' && view.lockWarning} />
+                ))}
+                <li className="perf__row perf__row--manual">
+                  <span className="perf__label">Qualidade e rotina — avaliada pelo gestor</span>
+                </li>
+              </ul>
+              <div className="perf__next">
+                {view.focus.length > 0 && (
+                  <p>
+                    <b>Onde focar:</b> {view.focus.map((id) => LABEL[id]).join(', ')}
+                  </p>
+                )}
+                {allMet && <p>Todas as metas atingidas. Continue assim.</p>}
+                {view.toFinish.length > 0 && (
+                  <p>
+                    <b>Para terminar:</b> {view.toFinish.map(finishText).join(' · ')}
+                  </p>
+                )}
+              </div>
+              <small className="perf__foot">Prazo medido até a última interação registrada no chamado.</small>
+            </section>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

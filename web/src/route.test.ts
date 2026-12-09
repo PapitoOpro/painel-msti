@@ -9,6 +9,12 @@ describe('route', () => {
     expect(routeOf('/qualquer')).toBe('portal');
   });
 
+  it('meu_desempenho_has_its_own_route', () => {
+    expect(routeOf('/painel/desempenho')).toBe('desempenho');
+    expect(routeOf('/painel/desempenho/')).toBe('desempenho');
+    expect(routeOf('/painel/desempenhox')).toBe('portal');
+  });
+
   it('next_only_accepts_local_area_paths', () => {
     expect(safeNext('?next=/painel')).toBe('/painel');
     expect(safeNext('?next=/ferramentas/')).toBe('/ferramentas/');

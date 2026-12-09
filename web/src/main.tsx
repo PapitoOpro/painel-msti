@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { Desempenho } from './components/Desempenho';
 import { Portal } from './components/Portal';
 import { routeOf } from './route';
 import './theme.css';
@@ -9,6 +10,6 @@ document.documentElement.dataset.theme = localStorage.getItem('theme') === 'ligh
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {routeOf(location.pathname) === 'painel' ? <App /> : <Portal />}
+    {{ painel: <App />, desempenho: <Desempenho />, portal: <Portal /> }[routeOf(location.pathname)]}
   </StrictMode>,
 );
