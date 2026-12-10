@@ -26,7 +26,7 @@ Pilares e pesos do guia do suporte; cada pilar paga pela faixa do resultado ÷ m
 |---|---|
 | Chamados (35%) | pior situação entre **prazo** (≥ 85%) e **reabertura** (≤ 10%) |
 | Satisfação (30%) | pior situação entre **notas 4–5** (≥ 85%) e **respondidas** (≥ 20%) |
-| Atendimento (25%) | situação da **1ª resposta** (≥ 90%); **0** se a média de satisfação < 4,0 (trava de qualidade) |
+| Atendimento (25%) | situação da **1ª resposta** (≥ 90%); **0** se a média de satisfação < 4,0 com 5 notas ou mais (trava de qualidade) |
 | Qualidade e rotina (10%) | **cheia (100%)**, marcada "aguardando avaliação do gestor" |
 
 - **Poucos casos** (< 5 no mês) numa medida: ela não pesa no "pior entre"; se o pilar inteiro ficar sem medida com casos suficientes, ele conta **cheio** e é marcado "poucos casos". *(decisão minha: não punir mês com pouco movimento)*

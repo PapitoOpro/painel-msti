@@ -49,7 +49,7 @@ Período: **mês atual** (dia 1º até agora, fuso São Paulo). Horário útil e
 ### Satisfação
 - Usa a pesquisa nativa do Wootdesk (nota 1–5, ao encerrar a conversa), por agente atribuído, no mês.
 - Se o formato mudar depois para as 4 perguntas do guia (formulário ou bot — decisão em aberto da MSTI), a tela não muda: continua "% notas 4–5" e "% respondidas".
-- **Trava de qualidade** do guia: média de satisfação < 4,0 → aviso na linha de 1ª resposta ("com satisfação abaixo de 4,0, esta meta não conta").
+- **Trava de qualidade** do guia: média de satisfação < 4,0, com 5 notas ou mais no mês, → aviso na linha de 1ª resposta ("com satisfação abaixo de 4,0, esta meta não conta").
 - Linha de base: 89% de notas 4–5, média 4,56, ~3,6% de resposta.
 
 ### Situação de cada meta

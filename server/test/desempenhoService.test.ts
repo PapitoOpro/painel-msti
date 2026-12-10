@@ -63,6 +63,11 @@ describe('buildView', () => {
     expect(buildView(victor, inputs()).lockWarning).toBe(false);
   });
 
+  it('lock_warning_needs_at_least_5_ratings', () => {
+    expect(buildView(victor, inputs({ woot: woot({ csat: { good: 0, total: 4, avg: 3, sent: 50 } }) })).lockWarning).toBe(false);
+    expect(buildView(victor, inputs({ woot: woot({ csat: { good: 2, total: 5, avg: 3.8, sent: 50 } }) })).lockWarning).toBe(true);
+  });
+
   it('focus_lists_atencao_and_abaixo_worst_first', () => {
     const v = buildView(victor, inputs({ woot: woot({ firstResponse: { ok: 14, total: 20 } }) }));
     // primeiraResposta 70% of 90 (0.78, atenção); respondidas 10% of 20 (0.5, abaixo).

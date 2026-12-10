@@ -130,7 +130,7 @@ export function buildView(person: Mailbox, inputs: ViewInputs): DesempenhoView {
     month: inputs.month,
     metrics,
     satisfacaoMedia: avg,
-    lockWarning: avg !== null && avg < LOCK_BELOW,
+    lockWarning: avg !== null && avg < LOCK_BELOW && (woot?.csat.total ?? 0) >= MIN_CASES,
     focus,
     toFinish: prazo?.toFinish ?? [],
   };
