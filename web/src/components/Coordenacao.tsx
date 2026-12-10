@@ -12,7 +12,25 @@ const DELIVERY: Record<DeliveryId, string> = {
 const STATUS: Record<DeliveryStatus, string> = { cumprida: '✔ cumprida', nao_cumprida: '✘ não cumprida', pendente: 'pendente' };
 const STATUSES = Object.keys(STATUS) as DeliveryStatus[];
 const SAVE_FAILED = 'Não foi possível salvar. Tente de novo.';
-const num = (n: number): string => n.toLocaleString('pt-BR');
+const num = (n: number): string => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const DELIVERY_PCT = 12.5;
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/** One line of the summary: what the part is worth and what it gives so far. */
+function Part({ label, worth, got, note }: { label: string; worth: number; got: number | null; note?: string }) {
+  return (
+    <li className="coord__part">
+      <span className="coord__part-label">{label}</span>
+      <span className="coord__part-nums">
+        vale {num(worth)}% · até agora {got === null ? 'sem dados agora' : `${num(got)}%`}
+        {note && <span className="coord__meta"> ({note})</span>}
+      </span>
+      <span className="perf__bar" aria-hidden="true">
+        <span className="perf__fill coord__fill" style={{ width: `${got === null ? 0 : Math.min(100, (got / worth) * 100)}%` }} />
+      </span>
+    </li>
+  );
+}
 /** "AAAA-MM" of the month before `ym` (January goes to December of the previous year). */
 const monthBefore = (ym: string): string => {
   const y = Number(ym.slice(0, 4));
@@ -88,6 +106,8 @@ export function Coordenacao({ navigate = (url) => location.assign(url) }: Props)
   };
 
   const other = view?.months.find((m) => m !== view.month);
+  const done = view ? view.entregas.filter((d) => d.status === 'cumprida').length : 0;
+  const delivered = DELIVERY_PCT * done;
   return (
     <>
       <TechBar current="coordenacao" />
@@ -104,13 +124,16 @@ export function Coordenacao({ navigate = (url) => location.assign(url) }: Props)
               )}
             </header>
             <section className="card">
-              <div className="coord__head">
-                <span className="coord__est">{view.estimativa === null ? 'sem dados agora' : `estimativa: ${Math.round(view.estimativa)}% do variável`}</span>
-                {view.pendente > 0 && <span className="coord__pending">+ até {num(view.pendente)}% em entregas pendentes</span>}
-              </div>
-              <p>
-                Fatia da equipe (50%) · média do time {view.equipe.media === null ? 'sem dados agora' : `${Math.round(view.equipe.media)}%`}
-              </p>
+              <ul className="coord__parts">
+                <Part label="Total" worth={100} got={view.estimativa} />
+                <Part
+                  label="Fatia da equipe"
+                  worth={50}
+                  got={view.estimativa === null ? null : round1(view.estimativa - delivered)}
+                  note={view.equipe.media === null ? undefined : `média do time ${num(round1(view.equipe.media))}%`}
+                />
+                <Part label="Entregas" worth={50} got={delivered} note={`${done} de ${view.entregas.length} cumpridas`} />
+              </ul>
               <ul className="coord__list">
                 {/* key includes month and server state so the row inputs restart from what was saved */}
                 {view.entregas.map((d) => (

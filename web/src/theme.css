@@ -271,9 +271,12 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 
 /* Variável estimado (equipe) e metas da coordenação */
 .team__pillars { margin: 12px 0 0; padding-left: 20px; color: var(--muted); }
-.coord__head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 12px; }
-.coord__est { font-size: 1.15rem; font-weight: 600; }
-.coord__pending { color: var(--muted); }
+.coord__parts { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 14px; }
+.coord__part { display: grid; grid-template-columns: minmax(120px, 160px) 1fr; gap: 6px 16px; align-items: baseline; }
+.coord__part:first-child .coord__part-label, .coord__part:first-child .coord__part-nums { font-size: 1.15rem; }
+.coord__part-label { font-weight: 600; }
+.coord__part .perf__bar { grid-column: 1 / -1; }
+.coord__fill { background: var(--accent); }
 .coord__list { list-style: none; margin: 12px 0 0; padding: 0; }
 .coord__item { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .coord__line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }

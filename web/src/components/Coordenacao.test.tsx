@@ -39,9 +39,10 @@ describe('Coordenacao', () => {
     reply(() => Response.json(view()));
     render(<Coordenacao navigate={go} />);
     await screen.findByRole('heading', { name: 'Metas da coordenação · dezembro' });
-    expect(screen.getByText('estimativa: 48% do variável')).toBeTruthy();
-    expect(screen.getByText('+ até 25% em entregas pendentes')).toBeTruthy();
-    expect(screen.getByText(/Fatia da equipe \(50%\) · média do time 71%/)).toBeTruthy();
+    const part = (label: string) => screen.getByText(label).closest('li')!.textContent;
+    expect(part('Total')).toBe('Totalvale 100% · até agora 47,8%');
+    expect(part('Fatia da equipe')).toBe('Fatia da equipevale 50% · até agora 35,3% (média do time 71,3%)');
+    expect(part('Entregas')).toBe('Entregasvale 50% · até agora 12,5% (1 de 4 cumpridas)');
     expect(screen.getByText('Relatório mensal (12,5%)')).toBeTruthy();
     expect(screen.getByText('✔ cumprida')).toBeTruthy();
     expect(screen.getByText('✘ não cumprida')).toBeTruthy();
@@ -53,8 +54,9 @@ describe('Coordenacao', () => {
   it('shows_no_data_and_adjustment_month', async () => {
     reply(() => Response.json(view({ estimativa: null, pendente: 0, backlog: { count: 7, at: null, previous: null, ajuste: true } })));
     render(<Coordenacao navigate={go} />);
-    await screen.findByText('sem dados agora');
-    expect(screen.queryByText(/em entregas pendentes/)).toBeNull();
+    await screen.findAllByText(/sem dados agora/);
+    expect(screen.getByText('Total').closest('li')!.textContent).toBe('Totalvale 100% · até agora sem dados agora');
+    expect(screen.getByText('Entregas').closest('li')!.textContent).toContain('até agora 12,5%');
     expect(screen.getByText(/sem dado do mês anterior/)).toBeTruthy();
     expect(screen.getByText(/mês de ajuste/)).toBeTruthy();
   });
