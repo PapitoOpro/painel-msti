@@ -121,7 +121,7 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
   return (
     <>
       <TechBar current="cadastro" />
-      <div className="shell perf">
+      <div className="shell perf cad">
         {failed && <p className="banner banner--bad">{LOAD_FAILED}</p>}
         <header className="top">
           <h1>Cadastro da equipe</h1>
