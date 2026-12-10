@@ -17,6 +17,8 @@ export interface CoordMonth {
   equipe: { media: number | null; pessoas: Record<string, number | null>; at: string } | null;
   backlog: { count: number; at: string } | null;
   entregas: Record<DeliveryId, Delivery>;
+  /** Last time the month's closing went to finance (by = sender's e-mail). */
+  envio: { by: string; at: string } | null;
 }
 
 type StoredMonth = Omit<CoordMonth, 'entregas'> & { entregas: Partial<Record<DeliveryId, Delivery>> };
@@ -34,10 +36,11 @@ const monthSchema = z.object({
   equipe: z.object({ media: z.number().nullable(), pessoas: z.record(z.string(), z.number().nullable()), at: z.string() }).nullable().default(null),
   backlog: z.object({ count: z.number(), at: z.string() }).nullable().default(null),
   entregas: z.record(z.string(), deliverySchema).default({}),
+  envio: z.object({ by: z.string(), at: z.string() }).nullable().default(null),
 });
 const stateSchema = z.object({ meses: z.record(z.string(), monthSchema) });
 
-const emptyMonth = (): StoredMonth => ({ equipe: null, backlog: null, entregas: {} });
+const emptyMonth = (): StoredMonth => ({ equipe: null, backlog: null, entregas: {}, envio: null });
 const sameMap = (a: Record<string, number | null>, b: Record<string, number | null>): boolean => {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => k in b && a[k] === b[k]);
@@ -83,6 +86,18 @@ export class CoordStore {
     }
   }
 
+  recordSent(month: string, by: string, at: Date): void {
+    const m = this.ensure(month);
+    const previous = m.envio;
+    m.envio = { by, at: at.toISOString() };
+    try {
+      this.save();
+    } catch (err) {
+      m.envio = previous;
+      throw err;
+    }
+  }
+
   /** A fresh copy of the month: missing deliveries come back as pending. */
   month(month: string): CoordMonth {
     const m = this.state.meses[month] ?? emptyMonth();
@@ -92,6 +107,7 @@ export class CoordStore {
       equipe: m.equipe && { ...m.equipe, pessoas: { ...m.equipe.pessoas } },
       backlog: m.backlog && { ...m.backlog },
       entregas,
+      envio: m.envio && { ...m.envio },
     };
   }
 

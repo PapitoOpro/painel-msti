@@ -33,6 +33,12 @@ const envSchema = z.object({
     .refine((list) => list.length > 0 && list.every((e) => e.endsWith(COMPANY_DOMAIN)), {
       message: `must be a list of ${COMPANY_DOMAIN} addresses`,
     }),
+  /** Who receives the monthly closing sent from the coordination screen. */
+  FINANCEIRO_EMAIL: z
+    .string()
+    .default('financeiro@mstiautomacao.com.br')
+    .transform((v) => v.trim().toLowerCase())
+    .refine((v) => /^[^\s@]+@[^\s@]+$/.test(v), { message: 'must be an e-mail address' }),
   SLA_LIMIT_MIN: z.coerce.number().positive().default(10),
   HOLIDAYS: z
     .string()
@@ -82,6 +88,7 @@ export interface Config {
   wootdesk: { url: string; accountId: string; token: string };
   threecx: { url: string; clientId: string; clientSecret: string; countedQueues: string[]; longCallMin: number; ignoreAgents: string[] };
   adminEmails: string[];
+  financeEmail: string;
   sla: { limitMin: number; holidays: string[] };
   ignoreAgents: string[];
   sessionSecret: string;
@@ -110,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     wootdesk: { url: e.WOOTDESK_URL, accountId: e.WOOTDESK_ACCOUNT_ID, token: e.WOOTDESK_TOKEN },
     threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET, countedQueues: e.THREECX_COUNTED_QUEUES, longCallMin: e.THREECX_LONG_CALL_MIN, ignoreAgents: e.THREECX_IGNORE_AGENTS },
     adminEmails: e.ADMIN_EMAILS,
+    financeEmail: e.FINANCEIRO_EMAIL,
     sla: { limitMin: e.SLA_LIMIT_MIN, holidays: e.HOLIDAYS },
     ignoreAgents: e.IGNORE_AGENTS,
     sessionSecret: e.SESSION_SECRET,

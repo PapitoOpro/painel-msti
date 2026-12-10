@@ -260,4 +260,36 @@ describe('http', () => {
       expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
     }
   });
+
+  it('fechamento_routes_results_to_status_codes', async () => {
+    const calls: string[] = [];
+    let result: Awaited<ReturnType<NonNullable<Dep['sendFechamento']>>> = 'ok';
+    const { app, cookie } = await setup({
+      desempenho: dep({ sendFechamento: async (e) => (calls.push(e), result) }),
+    });
+    const post = () => app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } });
+    expect((await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento' })).statusCode).toBe(401);
+    expect((await post()).statusCode).toBe(204);
+    expect(calls).toEqual([EMAIL]);
+    result = 'forbidden';
+    expect((await post()).statusCode).toBe(403);
+    result = 'entregas_pendentes';
+    const pend = await post();
+    expect(pend.statusCode).toBe(409);
+    expect(pend.json()).toEqual({ error: 'entregas_pendentes' });
+  });
+
+  it('fechamento_send_failure_is_502_without_details', async () => {
+    const { app, cookie } = await setup({
+      desempenho: dep({ sendFechamento: async () => { throw new Error('smtp 535 senha'); } }),
+    });
+    const res = await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } });
+    expect(res.statusCode).toBe(502);
+    expect(res.json()).toEqual({ error: 'send_failed' });
+  });
+
+  it('fechamento_403_when_not_wired', async () => {
+    const { app, cookie } = await setup({ desempenho: dep() });
+    expect((await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } })).statusCode).toBe(403);
+  });
 });

@@ -289,6 +289,11 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .coord__form input[type='text'] { flex: 1 1 200px; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; font: inherit; }
 .coord__form button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .coord__error { color: #ff8f93; margin: 8px 0 0; }
+.coord__send { display: grid; gap: 8px; justify-items: start; margin-top: 16px; }
+.coord__send h2 { margin: 0; font-size: 1.05rem; }
+.coord__send p { margin: 0; }
+.coord__ok { color: #4be3a0; margin: 0; }
+:root[data-theme='light'] .coord__ok { color: #1a7f52; }
 :root[data-theme='light'] .coord__status--cumprida { color: #1a7f52; }
 :root[data-theme='light'] .coord__status--nao_cumprida { color: #a51d2d; }
 

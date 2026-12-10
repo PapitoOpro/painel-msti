@@ -100,4 +100,14 @@ describe('CoordStore', () => {
     expect(() => s.mark('2026-12', 'relatorio', 'cumprida', 'x', 'socio@msti.com', sp('2026-12-09T10:00:00'))).toThrow();
     expect(s.month('2026-12').entregas.relatorio).toEqual(pending);
   });
+
+  it('record_sent_persists_and_old_files_load_without_it', () => {
+    const f = file();
+    writeFileSync(f, JSON.stringify({ meses: { '2026-11': { equipe: null, backlog: null, entregas: {} } } }));
+    const s = new CoordStore(f);
+    expect(s.month('2026-11').envio).toBeNull();
+    const at = sp('2026-12-02T10:00:00');
+    s.recordSent('2026-11', 'socio@msti.com', at);
+    expect(new CoordStore(f).month('2026-11').envio).toEqual({ by: 'socio@msti.com', at: at.toISOString() });
+  });
 });

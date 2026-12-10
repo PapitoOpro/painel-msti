@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 import { makeLoginRules } from './cadastro/login.js';
 import { logger } from './logger.js';
 import { buildServer } from './http.js';
-import { createSmtpMailer } from './mailer.js';
+import { createSmtpMailer, createSmtpSender } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
@@ -41,6 +41,7 @@ const desempenho = createDesempenhoService({
   rules: { holidays: config.sla.holidays, projectTypes: config.desempenho.projectTypes },
   closedStages: config.bomcontrole.closedStages,
   staleAfterMs: 3 * config.desempenho.refreshMs,
+  fechamento: { to: config.financeEmail, send: createSmtpSender(config.smtp) },
 });
 
 const rawBoard = config.web ? createWebTicketFetcher(config.web) : undefined;

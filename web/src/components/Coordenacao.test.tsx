@@ -17,6 +17,8 @@ const view = (over: Partial<CoordView> = {}): CoordView => ({
   estimativa: 47.8,
   pendente: 25,
   canMark: false,
+  canSend: false,
+  envio: null,
   ...over,
 });
 
@@ -158,5 +160,64 @@ describe('Coordenacao', () => {
     reply(() => new Response(null, { status: 403 }));
     render(<Coordenacao navigate={go} />);
     await waitFor(() => expect(go).toHaveBeenCalledWith('/painel'));
+  });
+
+  describe('fechamento ao financeiro', () => {
+    const fechado = (over: Partial<CoordView> = {}): CoordView =>
+      view({
+        month: '2026-11',
+        canMark: true,
+        canSend: true,
+        entregas: view().entregas.map((d) => (d.status === 'pendente' ? { ...d, status: 'cumprida' as const } : d)),
+        ...over,
+      });
+
+    it('hidden_without_can_send', async () => {
+      reply(() => Response.json(view()));
+      render(<Coordenacao navigate={go} />);
+      await screen.findByRole('heading', { name: 'Metas da coordenação · dezembro' });
+      expect(screen.queryByRole('button', { name: 'Enviar ao financeiro' })).toBeNull();
+    });
+
+    it('blocked_while_deliveries_pending', async () => {
+      reply(() => Response.json(view({ month: '2026-11', canSend: true })));
+      render(<Coordenacao navigate={go} />);
+      const btn = await screen.findByRole('button', { name: 'Enviar ao financeiro' });
+      expect((btn as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText('Marque as 2 entregas pendentes antes de enviar.')).toBeTruthy();
+    });
+
+    it('sends_and_reloads', async () => {
+      let sent = false;
+      reply((url, init) => {
+        if (url === '/api/desempenho/coordenacao/fechamento' && init?.method === 'POST') {
+          sent = true;
+          return new Response(null, { status: 204 });
+        }
+        return Response.json(fechado(sent ? { envio: { by: 'Marcos', at: '2026-12-02T13:00:00.000Z' } } : {}));
+      });
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      expect((await screen.findByRole('status')).textContent).toBe('Enviado ao financeiro.');
+      await screen.findByText('Enviado por Marcos em 02/12, 10:00.');
+      expect(screen.getByRole('button', { name: 'Enviar de novo' })).toBeTruthy();
+    });
+
+    it('resend_asks_first', async () => {
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal('confirm', confirm);
+      reply(() => Response.json(fechado({ envio: { by: 'Marcos', at: '2026-12-02T13:00:00.000Z' } })));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar de novo' }));
+      expect(confirm).toHaveBeenCalledWith('O fechamento de novembro já foi enviado. Enviar de novo?');
+      expect(f.mock.calls.some(([u]) => u === '/api/desempenho/coordenacao/fechamento')).toBe(false);
+    });
+
+    it('shows_send_failure', async () => {
+      reply((url) => (url === '/api/desempenho/coordenacao/fechamento' ? Response.json({ error: 'send_failed' }, { status: 502 }) : Response.json(fechado())));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível enviar. Tente de novo.');
+    });
   });
 });

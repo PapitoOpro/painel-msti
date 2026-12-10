@@ -3,6 +3,7 @@ import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
 import { countBacklog } from './backlog.js';
+import { buildFechamentoMail } from './fechamento.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus } from './coordStore.js';
 import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
@@ -71,7 +72,22 @@ export interface CoordView {
   estimativa: number | null;
   pendente: number;
   canMark: boolean;
+  /** Only partners, only on the closed (previous) month, only when the panel can send e-mail. */
+  canSend: boolean;
+  /** Last closing sent to finance for this month (by = sender's name). */
+  envio: { by: string; at: string } | null;
 }
+
+export interface FechamentoMessage {
+  to: string;
+  cc?: string;
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export type SendResult = 'ok' | 'forbidden' | 'sem_equipe' | 'entregas_pendentes';
 
 export interface MarkInput {
   month: string;
@@ -147,6 +163,8 @@ export interface DesempenhoDeps {
   closedStages: string[];
   /** Wootdesk numbers older than this (or from another month) are shown as "sem dados agora". Default 30 min. */
   staleAfterMs?: number;
+  /** Monthly closing e-mail to finance; without it the button does not show. */
+  fechamento?: { to: string; send: (msg: FechamentoMessage) => Promise<void> };
   now?: () => Date;
 }
 
@@ -162,6 +180,8 @@ export interface DesempenhoService {
   coordView(email: string, month?: string): CoordView | null;
   /** Only partners mark deliveries, for the current or previous month. */
   markDelivery(email: string, input: MarkInput): 'ok' | 'forbidden' | 'invalid';
+  /** Partners send the closed month (the previous one) to finance; a send failure throws. */
+  sendFechamento(email: string): Promise<SendResult>;
 }
 
 function sumInputs(all: ViewInputs[], month: string): ViewInputs {
@@ -275,7 +295,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     }
   }
 
-  return {
+  const service: DesempenhoService = {
     async refresh() {
       try {
         await refreshCsv();
@@ -392,7 +412,49 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         estimativa: equipe.media === null ? null : round1(COORD_TEAM_WEIGHT * equipe.media + DELIVERY_PCT * count('cumprida')),
         pendente: round1(DELIVERY_PCT * count('pendente')),
         canMark,
+        canSend: canMark && deps.fechamento !== undefined && shown === months[1],
+        envio: stored.envio && { by: nameOf(stored.envio.by), at: stored.envio.at },
       };
+    },
+
+    async sendFechamento(email) {
+      const fechamento = deps.fechamento;
+      const roles = coordRoles(email);
+      if (!fechamento || !roles?.partner || roles.coordinator) return 'forbidden';
+      const month = previousMonth(spMonth(now()));
+      const view = service.coordView(email, month)!;
+      if (view.equipe.media === null || view.estimativa === null) return 'sem_equipe';
+      if (view.entregas.some((e) => e.status === 'pendente')) return 'entregas_pendentes';
+      const { mailboxes } = roles;
+      const by = email.toLowerCase();
+      const sender = mailboxes.find((m) => m.email === by)?.name ?? by;
+      const pessoas = Object.entries(deps.coord.month(month).equipe?.pessoas ?? {})
+        .map(([name, percent]) => ({ name, percent }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      const entregasPct = round1(DELIVERY_PCT * view.entregas.filter((e) => e.status === 'cumprida').length);
+      const at = now();
+      const mail = buildFechamentoMail({
+        month,
+        pessoas,
+        media: view.equipe.media,
+        coordenador: mailboxes.find((m) => m.coordenador)?.name ?? null,
+        fatiaEquipe: round1(view.estimativa - entregasPct),
+        entregas: view.entregas.map(({ id, status, obs }) => ({ id, status, obs })),
+        entregasPct,
+        totalCoord: view.estimativa,
+        sentBy: sender,
+        sentAt: at,
+      });
+      const to = fechamento.to.toLowerCase();
+      await fechamento.send({ to, ...(by !== to ? { cc: by, replyTo: by } : {}), ...mail });
+      // Never the content: names, percentages and notes stay out of the logs.
+      logger.info({ by, month }, 'desempenho: closing sent to finance');
+      try {
+        deps.coord.recordSent(month, by, at);
+      } catch (err) {
+        warn('desempenho: closing sent but not recorded', err);
+      }
+      return 'ok';
     },
 
     markDelivery(email, input) {
@@ -410,4 +472,5 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       return 'ok';
     },
   };
+  return service;
 }

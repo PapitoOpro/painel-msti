@@ -80,6 +80,69 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
   );
 }
 
+const SEND_ERROR: Record<string, string> = {
+  entregas_pendentes: 'Ainda há entregas pendentes neste mês.',
+  sem_equipe: 'Sem a média da equipe guardada para este mês.',
+  forbidden: 'Você não pode enviar o fechamento.',
+};
+const SEND_FAILED = 'Não foi possível enviar. Tente de novo.';
+const when = (iso: string): string =>
+  new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** Partners send the closed month's percentages (team and coordination) to finance. */
+function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const pendentes = view.entregas.filter((d) => d.status === 'pendente').length;
+  const blocked =
+    view.equipe.media === null
+      ? SEND_ERROR.sem_equipe
+      : pendentes > 0
+        ? `Marque ${pendentes === 1 ? 'a entrega pendente' : `as ${pendentes} entregas pendentes`} antes de enviar.`
+        : null;
+
+  const send = async () => {
+    if (view.envio && !window.confirm(`O fechamento de ${monthName(view.month)} já foi enviado. Enviar de novo?`)) return;
+    setSending(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/desempenho/coordenacao/fechamento', { method: 'POST', credentials: 'same-origin' });
+      if (res.ok) {
+        setResult({ ok: true, msg: 'Enviado ao financeiro.' });
+        onSent();
+      } else {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setResult({ ok: false, msg: (body.error && SEND_ERROR[body.error]) ?? SEND_FAILED });
+      }
+    } catch {
+      setResult({ ok: false, msg: SEND_FAILED });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="card coord__send" aria-label="Fechamento ao financeiro">
+      <h2>Fechamento ao financeiro</h2>
+      <p className="coord__meta">Envia por e-mail as porcentagens de {monthName(view.month)}: cada técnico, a média da equipe e a coordenação.</p>
+      {view.envio && (
+        <p className="coord__meta">
+          Enviado por {view.envio.by} em {when(view.envio.at)}.
+        </p>
+      )}
+      {blocked && <p className="coord__meta">{blocked}</p>}
+      <button type="button" disabled={blocked !== null || sending} onClick={() => void send()}>
+        {sending ? 'Enviando…' : view.envio ? 'Enviar de novo' : 'Enviar ao financeiro'}
+      </button>
+      {result && (
+        <p className={result.ok ? 'coord__ok' : 'coord__error'} role={result.ok ? 'status' : 'alert'}>
+          {result.msg}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** "Metas da coordenação": estimate of the coordinator's variable; partners mark the deliveries. */
 export function Coordenacao({ navigate = (url) => location.assign(url) }: Props) {
   const [month, setMonth] = useState<string | null>(null);
@@ -143,6 +206,7 @@ export function Coordenacao({ navigate = (url) => location.assign(url) }: Props)
               {saveFailed && <p className="coord__error" role="alert">{SAVE_FAILED}</p>}
               <small className="perf__foot">Estimativa, não é o cálculo oficial. As entregas são conferidas pelos sócios.</small>
             </section>
+            {view.canSend && <Fechamento key={view.month} view={view} onSent={() => setRefresh((n) => n + 1)} />}
           </>
         )}
       </div>

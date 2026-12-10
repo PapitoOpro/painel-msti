@@ -209,6 +209,9 @@ export interface CoordView {
   estimativa: number | null;
   pendente: number;
   canMark: boolean;
+  /** Partner on the closed (previous) month: may send the closing to finance. */
+  canSend: boolean;
+  envio: { by: string; at: string } | null;
 }
 
 /** /api/cadastro: one person of the team registry (the mailbox password never comes back). */

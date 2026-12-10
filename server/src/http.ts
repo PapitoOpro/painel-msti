@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { registerAuth, type Mailer } from './auth.js';
 import { registerCadastro } from './cadastro/routes.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type DeliveryId, type DeliveryStatus } from './desempenho/coordStore.js';
-import type { CoordView, DesempenhoView, TeamView } from './desempenho/service.js';
+import type { CoordView, DesempenhoView, SendResult, TeamView } from './desempenho/service.js';
 import { logger } from './logger.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
@@ -35,6 +35,7 @@ export interface ServerDeps {
       email: string,
       input: { month: string; id: DeliveryId; status: DeliveryStatus; obs: string },
     ): 'ok' | 'forbidden' | 'invalid';
+    sendFechamento?(email: string): Promise<SendResult>;
   };
 }
 
@@ -110,6 +111,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       }
       if (r === 'forbidden') return reply.code(403).send({ error: 'forbidden' });
       if (r === 'invalid') return reply.code(400).send({ error: 'invalid_body' });
+      return reply.code(204).send();
+    });
+    // Sends the closed month to finance; who sends comes from the session only.
+    app.post('/api/desempenho/coordenacao/fechamento', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      if (!desempenho.sendFechamento) return reply.code(403).send({ error: 'forbidden' });
+      let r: SendResult;
+      try {
+        r = await desempenho.sendFechamento(app.sessionEmail(req)!);
+      } catch (err) {
+        logger.error({ error: err instanceof Error ? err.message : String(err) }, 'desempenho: cannot send the closing to finance');
+        return reply.code(502).send({ error: 'send_failed' });
+      }
+      if (r === 'forbidden') return reply.code(403).send({ error: 'forbidden' });
+      if (r !== 'ok') return reply.code(409).send({ error: r });
       return reply.code(204).send();
     });
   }
