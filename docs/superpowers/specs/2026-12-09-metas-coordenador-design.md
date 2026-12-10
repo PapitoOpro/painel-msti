@@ -10,7 +10,7 @@ Continua sendo um **termômetro**: tudo em %, **sem R$**, e a tela avisa que é 
 
 - Fatia da equipe: **estimativa em %** do variável de cada técnico, pelas regras do guia do suporte (opção A).
 - A tela de cada técnico **não muda** (sem nota geral). A estimativa por pessoa aparece só para gestores (tela da equipe) e na tela do Rafael.
-- Entregas: marcadas por **Rodrigo e Kauê** (sócios); o Rafael só vê.
+- Entregas: marcadas por **Rodrigo e Kauê** (sócios) e pelo **financeiro**, que ajuda no acompanhamento das metas; o Rafael só vê.
 - Backlog: chamado **antigo** = aberto há **mais de 7 dias corridos**; comparar com o fim do mês anterior; "diminuiu = ok" até a meta ser fixada em fevereiro.
 - Sem R$ em nenhuma tela.
 
@@ -40,16 +40,21 @@ Na tela da equipe, nova coluna "Variável (estim.)" por pessoa e na linha Equipe
 
 Novos campos em `data/mailboxes.json` (zod, default `false`):
 - `coordenador: true` — Rafael. Vê o botão **"Minhas metas"** (`/painel/coordenacao`).
-- `socio: true` — Rodrigo e Kauê. Veem a tela da coordenação e **marcam** as entregas.
+- `socio: true` — Rodrigo, Kauê e financeiro. Veem a tela da coordenação e **marcam** as entregas. O financeiro também tem `gestor: true`, para ver "Desempenho da equipe".
+- *Até a entrega do projeto (16/12/2026), o Rafael fica com `socio: true` e `coordenador: false`, para ver o mesmo que os sócios; depois volta a `coordenador: true`.*
 
 `GET /api/desempenho/coordenacao?mes=AAAA-MM` → coordenador ou sócio; demais 403. `PUT /api/desempenho/coordenacao/entregas` → **só sócio** (o coordenador recebe 403 mesmo sendo gestor). `/auth/me` passa a devolver `coordenador` e `socio`. Na barra do topo, a mesma página aparece como **"Minhas metas"** para o coordenador e **"Coordenação"** para os sócios.
 
 ## 3. A tela "Minhas metas" (coordenador e sócios)
 
 ```
-Metas da coordenação · dezembro      [‹ novembro]      estimativa: 62% do variável
-                                                         + até 25% em entregas pendentes
-Fatia da equipe (50%)        média do time 78%           (estimativa)
+Metas da coordenação · dezembro                               [Ver novembro]
+Total            vale 100% · até agora 51,7%
+████████████░░░░░░░░░░
+Fatia da equipe  vale 50% · até agora 39,2%  (média do time 78,4%)
+█████████████████░░░░░
+Entregas         vale 50% · até agora 12,5%  (1 de 4 cumpridas)
+█████░░░░░░░░░░░░░░░░░
 Relatório mensal (12,5%)     ✔ cumprida · Rodrigo, 05/01
 Treinamentos (12,5%)         pendente
 Implantação (12,5%)          ✘ não cumprida · "cliente X atrasou por falta de certificado"
@@ -57,7 +62,8 @@ Backlog (12,5%)              pendente · 14 antigos agora (eram 19 no fim de nov
 Estimativa, não é o cálculo oficial. As entregas são conferidas pelos sócios.
 ```
 
-- Estimativa do coordenador = 50% × fatia da equipe + 12,5% × entregas **cumpridas**. Pendentes aparecem como "+ até X%".
+- Estimativa do coordenador = 50% × fatia da equipe + 12,5% × entregas **cumpridas**.
+- Cada parte mostra quanto **vale** e quanto já foi conquistado **até agora**, com uma barra. "Até agora" da fatia da equipe = estimativa − entregas cumpridas, para a soma das partes bater com o total.
 - **Meses:** mês atual e o anterior (a apuração é feita no começo do mês seguinte). Meses mais antigos não aparecem. *(decisão minha)*
 - Para o sócio, cada entrega tem 3 botões (cumprida / não cumprida / pendente) e uma observação opcional (até 200 caracteres). Salvar grava quem marcou e quando. Só mês atual e anterior podem ser marcados.
 - Para o coordenador, a mesma tela sem os botões.
