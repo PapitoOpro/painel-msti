@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
-const schema = z.array(
-  z.object({
+export const mailboxSchema = z.object({
     email: z
       .string()
       .email()
@@ -23,10 +22,11 @@ const schema = z.array(
     socio: z.boolean().default(false),
     /** Agent name in Wootdesk when it differs from the Bom Controle name. */
     wootdeskName: z.string().min(1).optional(),
-  }),
-);
+  });
 
-export type Mailbox = z.infer<typeof schema>[number];
+const schema = z.array(mailboxSchema);
+
+export type Mailbox = z.infer<typeof mailboxSchema>;
 
 /** Read on every poll, so adding or removing someone is a one-line edit without a restart. */
 export function loadMailboxes(path: string): Mailbox[] {
