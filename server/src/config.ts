@@ -20,9 +20,10 @@ const envSchema = z.object({
     .string()
     .default('8000')
     .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
-  ALLOWED_EMAILS: z
+  /** Fixed administrators: may always log in and manage the team; cannot be removed from the screen. */
+  ADMIN_EMAILS: z
     .string()
-    .min(1)
+    .default('painel@mstiautomacao.com.br')
     .transform((v) =>
       v
         .split(',')
@@ -80,7 +81,7 @@ export interface Config {
   pollIntervalMs: number;
   wootdesk: { url: string; accountId: string; token: string };
   threecx: { url: string; clientId: string; clientSecret: string; countedQueues: string[]; longCallMin: number; ignoreAgents: string[] };
-  allowedEmails: string[];
+  adminEmails: string[];
   sla: { limitMin: number; holidays: string[] };
   ignoreAgents: string[];
   sessionSecret: string;
@@ -108,7 +109,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     pollIntervalMs: e.POLL_INTERVAL_MS,
     wootdesk: { url: e.WOOTDESK_URL, accountId: e.WOOTDESK_ACCOUNT_ID, token: e.WOOTDESK_TOKEN },
     threecx: { url: e.THREECX_URL, clientId: e.THREECX_CLIENT_ID, clientSecret: e.THREECX_CLIENT_SECRET, countedQueues: e.THREECX_COUNTED_QUEUES, longCallMin: e.THREECX_LONG_CALL_MIN, ignoreAgents: e.THREECX_IGNORE_AGENTS },
-    allowedEmails: e.ALLOWED_EMAILS,
+    adminEmails: e.ADMIN_EMAILS,
     sla: { limitMin: e.SLA_LIMIT_MIN, holidays: e.HOLIDAYS },
     ignoreAgents: e.IGNORE_AGENTS,
     sessionSecret: e.SESSION_SECRET,

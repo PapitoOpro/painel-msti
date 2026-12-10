@@ -7,7 +7,8 @@ export interface Mailer {
 }
 
 export interface AuthOptions {
-  allowedEmails: string[];
+  /** Whether this e-mail may log in; asked on every request, so removing someone ends their session. Errors count as "no". */
+  canLogin: (email: string) => boolean;
   sessionSecret: string;
   mailer: Mailer;
   now?: () => number;
@@ -20,6 +21,8 @@ export interface AuthOptions {
   isCoordinator?: (email: string) => boolean;
   /** Whether the e-mail is a partner (sócio); errors count as "no". */
   isPartner?: (email: string) => boolean;
+  /** Whether the e-mail manages the team registry; errors count as "no". */
+  isAdmin?: (email: string) => boolean;
 }
 
 declare module 'fastify' {
@@ -52,7 +55,6 @@ function safeEqual(a: string, b: string): boolean {
 
 export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats(): { buckets: number } } {
   const now = opts.now ?? Date.now;
-  const allowed = new Set(opts.allowedEmails.map((e) => e.toLowerCase()));
   const codes = new Map<string, { hash: string; expiresAt: number }>();
   const buckets = new Map<string, Bucket>();
 
@@ -72,6 +74,16 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     return b.count <= max;
   };
 
+  const safely = (check: ((email: string) => boolean) | undefined, email: string): boolean => {
+    try {
+      return check?.(email) ?? false;
+    } catch {
+      return false;
+    }
+  };
+
+  const allowed = (email: string): boolean => safely(opts.canLogin, email);
+
   const sessionEmail = (req: FastifyRequest): string | null => {
     const raw = req.headers.cookie
       ?.split(';')
@@ -82,19 +94,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     const [payload, mac] = raw.split('.');
     if (!payload || !mac || !safeEqual(sign(payload), mac)) return null;
     const [email, exp] = Buffer.from(payload, 'base64url').toString().split('|');
-    if (!email || !exp || Number(exp) <= now() || !allowed.has(email)) return null;
+    if (!email || !exp || Number(exp) <= now() || !allowed(email)) return null;
     return email;
   };
 
   app.decorate('sessionEmail', sessionEmail);
-
-  const safely = (check: ((email: string) => boolean) | undefined, email: string): boolean => {
-    try {
-      return check?.(email) ?? false;
-    } catch {
-      return false;
-    }
-  };
 
   app.decorate('requireSession', async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!sessionEmail(req)) await reply.code(401).send({ error: 'unauthorized' });
@@ -107,6 +111,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     if (!email) return reply.code(401).send({ error: 'unauthorized' });
     return {
       email,
+      admin: safely(opts.isAdmin, email),
       suporte: safely(opts.isSupport, email),
       gestor: safely(opts.isManager, email),
       coordenador: safely(opts.isCoordinator, email),
@@ -127,7 +132,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     // IP first, so random e-mails from one address never create per-email state.
     if (!hit(`ip:${req.ip}`, MAX_PER_IP)) return reply.code(429).send({ error: 'too_many_attempts' });
     // Same answer for every e-mail (known, unknown, over the limit): nothing reveals who is authorized.
-    if (allowed.has(email) && hit(`req:${email}`, MAX_PER_EMAIL)) {
+    if (allowed(email) && hit(`req:${email}`, MAX_PER_EMAIL)) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
       codes.set(email, { hash: hashCode(code), expiresAt: now() + CODE_TTL_MS });
       // Not awaited: SMTP latency must not differ between authorized and other addresses.
@@ -141,7 +146,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions): { stats()
     if (!parsed.success || !parsed.data.code) return reply.code(400).send({ error: 'invalid_request' });
     const email = parsed.data.email.toLowerCase();
     if (!hit(`ip:${req.ip}`, MAX_PER_IP)) return reply.code(429).send({ error: 'too_many_attempts' });
-    const known = allowed.has(email);
+    const known = allowed(email);
     // Over the per-e-mail limit looks exactly like a wrong code (no known/unknown difference).
     if (!known || !hit(`ver:${email}`, MAX_PER_EMAIL)) return reply.code(401).send({ error: 'invalid_code' });
     const entry = codes.get(email);

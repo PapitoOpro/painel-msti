@@ -18,7 +18,7 @@ beforeEach(async () => {
   clock = Date.parse('2026-11-17T12:00:00Z');
   app = Fastify();
   registerAuth(app, {
-    allowedEmails: [EMAIL],
+    canLogin: (e) => e === EMAIL,
     sessionSecret: 'x'.repeat(32),
     mailer,
     now: () => clock,
@@ -82,7 +82,7 @@ describe('auth', () => {
 
   it('known_email_response_does_not_wait_for_mail_delivery', async () => {
     const hang = Fastify();
-    registerAuth(hang, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer: { sendCode: () => new Promise(() => {}) }, now: () => clock, secureCookie: false });
+    registerAuth(hang, { canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), mailer: { sendCode: () => new Promise(() => {}) }, now: () => clock, secureCookie: false });
     await hang.ready();
     const res = await Promise.race([
       hang.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } }),
@@ -95,7 +95,7 @@ describe('auth', () => {
 
   it('random_unknown_emails_hit_the_ip_limit_and_do_not_grow_memory', async () => {
     const guarded = Fastify();
-    const handle = registerAuth(guarded, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
+    const handle = registerAuth(guarded, { canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
     await guarded.ready();
     const codes: number[] = [];
     for (let i = 0; i < 100; i++) {
@@ -109,7 +109,7 @@ describe('auth', () => {
 
   it('expired_buckets_are_swept', async () => {
     const swept = Fastify();
-    const handle = registerAuth(swept, { allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
+    const handle = registerAuth(swept, { canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), mailer, now: () => clock, secureCookie: false });
     await swept.ready();
     await swept.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
     expect(handle.stats().buckets).toBeGreaterThan(0);
@@ -124,7 +124,7 @@ describe('auth', () => {
     const cookie = (await verify(EMAIL, sent[0]!.code)).cookies[0]!;
     const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { [cookie.name]: cookie.value } });
     expect(me.statusCode).toBe(200);
-    expect(me.json()).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
+    expect(me.json()).toEqual({ email: EMAIL, admin: false, suporte: false, gestor: false, coordenador: false, socio: false });
     expect(me.headers['cache-control']).toBe('no-store');
   });
 
@@ -140,13 +140,13 @@ describe('auth', () => {
   async function meWith(
     isSupport: (email: string) => boolean,
     isManager?: (email: string) => boolean,
-    extra: { isCoordinator?: (email: string) => boolean; isPartner?: (email: string) => boolean } = {},
+    extra: { isCoordinator?: (email: string) => boolean; isPartner?: (email: string) => boolean; isAdmin?: (email: string) => boolean } = {},
   ): Promise<unknown> {
     const other = Fastify();
     let n = 0;
     const codes: string[] = [];
     registerAuth(other, {
-      allowedEmails: [EMAIL],
+      canLogin: (e) => e === EMAIL,
       sessionSecret: 'x'.repeat(32),
       mailer: { sendCode: async (_to, code) => void codes.push(code) },
       secureCookie: false,
@@ -162,9 +162,49 @@ describe('auth', () => {
     return body;
   }
 
+  it('removed_person_loses_open_session', async () => {
+    const people = new Set([EMAIL]);
+    const live = Fastify();
+    const codes: string[] = [];
+    registerAuth(live, { canLogin: (e) => people.has(e), sessionSecret: 'x'.repeat(32), mailer: { sendCode: async (_to, code) => void codes.push(code) }, now: () => clock, secureCookie: false });
+    live.get('/protected', { preHandler: live.requireSession }, async () => ({ ok: true }));
+    await live.ready();
+    await live.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
+    const c = (await live.inject({ method: 'POST', url: '/auth/verify', payload: { email: EMAIL, code: codes[0] } })).cookies[0]!;
+    const cookies = { [c.name]: c.value };
+    expect((await live.inject({ method: 'GET', url: '/protected', cookies })).statusCode).toBe(200);
+    people.delete(EMAIL);
+    expect((await live.inject({ method: 'GET', url: '/protected', cookies })).statusCode).toBe(401);
+    expect((await live.inject({ method: 'GET', url: '/auth/me', cookies })).statusCode).toBe(401);
+    await live.close();
+  });
+
+  it('can_login_error_counts_as_no', async () => {
+    const broken = Fastify();
+    const mails: string[] = [];
+    registerAuth(broken, {
+      canLogin: () => {
+        throw new Error('file unreadable');
+      },
+      sessionSecret: 'x'.repeat(32),
+      mailer: { sendCode: async (to) => void mails.push(to) },
+      now: () => clock,
+      secureCookie: false,
+    });
+    await broken.ready();
+    expect((await broken.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } })).statusCode).toBe(204);
+    expect(mails).toHaveLength(0);
+    await broken.close();
+  });
+
+  it('me_reports_admin', async () => {
+    expect(await meWith(() => false, undefined, { isAdmin: (e) => e === EMAIL })).toMatchObject({ admin: true });
+    expect(await meWith(() => false)).toMatchObject({ admin: false });
+  });
+
   it('auth_me_reports_suporte_true_only_for_support', async () => {
-    expect(await meWith((e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: true, gestor: false, coordenador: false, socio: false });
-    expect(await meWith(() => false)).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
+    expect(await meWith((e) => e === EMAIL)).toEqual({ email: EMAIL, admin: false, suporte: true, gestor: false, coordenador: false, socio: false });
+    expect(await meWith(() => false)).toEqual({ email: EMAIL, admin: false, suporte: false, gestor: false, coordenador: false, socio: false });
   });
 
   it('auth_me_suporte_false_when_isSupport_throws', async () => {
@@ -172,11 +212,11 @@ describe('auth', () => {
       await meWith(() => {
         throw new Error('cannot read mailboxes file');
       }),
-    ).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
+    ).toEqual({ email: EMAIL, admin: false, suporte: false, gestor: false, coordenador: false, socio: false });
   });
 
   it('auth_me_reports_gestor_and_survives_errors', async () => {
-    expect(await meWith(() => false, (e) => e === EMAIL)).toEqual({ email: EMAIL, suporte: false, gestor: true, coordenador: false, socio: false });
+    expect(await meWith(() => false, (e) => e === EMAIL)).toEqual({ email: EMAIL, admin: false, suporte: false, gestor: true, coordenador: false, socio: false });
     expect(
       await meWith(
         () => false,
@@ -184,12 +224,13 @@ describe('auth', () => {
           throw new Error('cannot read mailboxes file');
         },
       ),
-    ).toEqual({ email: EMAIL, suporte: false, gestor: false, coordenador: false, socio: false });
+    ).toEqual({ email: EMAIL, admin: false, suporte: false, gestor: false, coordenador: false, socio: false });
   });
 
   it('me_reports_coordinator_and_partner', async () => {
     expect(await meWith(() => false, undefined, { isCoordinator: () => true, isPartner: () => false })).toEqual({
       email: EMAIL,
+      admin: false,
       suporte: false,
       gestor: false,
       coordenador: true,
@@ -200,6 +241,7 @@ describe('auth', () => {
     };
     expect(await meWith(() => false, undefined, { isCoordinator: boom, isPartner: boom })).toEqual({
       email: EMAIL,
+      admin: false,
       suporte: false,
       gestor: false,
       coordenador: false,

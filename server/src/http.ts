@@ -13,7 +13,8 @@ import type { ChatMessage } from './types.js';
 export interface ServerDeps {
   store: Store;
   mailer: Mailer;
-  allowedEmails: string[];
+  canLogin: (email: string) => boolean;
+  isAdmin?: (email: string) => boolean;
   sessionSecret: string;
   secureCookie?: boolean;
   webDir?: string;
@@ -48,7 +49,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const app = Fastify({ logger: false, trustProxy: true });
 
   registerAuth(app, {
-    allowedEmails: deps.allowedEmails,
+    canLogin: deps.canLogin,
     sessionSecret: deps.sessionSecret,
     mailer: deps.mailer,
     secureCookie: deps.secureCookie,
@@ -56,6 +57,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     ...(deps.isManager ? { isManager: deps.isManager } : {}),
     ...(deps.isCoordinator ? { isCoordinator: deps.isCoordinator } : {}),
     ...(deps.isPartner ? { isPartner: deps.isPartner } : {}),
+    ...(deps.isAdmin ? { isAdmin: deps.isAdmin } : {}),
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));

@@ -9,7 +9,6 @@ const full: NodeJS.ProcessEnv = {
   THREECX_URL: 'https://msti.my3cx.com.br:5001',
   THREECX_CLIENT_ID: 'painel',
   THREECX_CLIENT_SECRET: 's1',
-  ALLOWED_EMAILS: 'a@mstiautomacao.com.br, B@mstiautomacao.com.br',
   SESSION_SECRET: 'x'.repeat(32),
   SMTP_HOST: 'smtp.example.com',
   SMTP_PORT: '587',
@@ -23,7 +22,7 @@ describe('loadConfig', () => {
     const cfg = loadConfig(full);
     expect(cfg.port).toBe(8080);
     expect(cfg.pollIntervalMs).toBe(30000);
-    expect(cfg.allowedEmails).toEqual(['a@mstiautomacao.com.br', 'b@mstiautomacao.com.br']);
+    expect(cfg.adminEmails).toEqual(['painel@mstiautomacao.com.br']);
   });
 
   it('throws naming the missing variable', () => {
@@ -68,8 +67,13 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...full, HOLIDAYS: '25/12/2026' })).toThrow(/HOLIDAYS/);
   });
 
-  it('rejects allowed emails outside the company domain', () => {
-    expect(() => loadConfig({ ...full, ALLOWED_EMAILS: 'x@gmail.com' })).toThrow(/ALLOWED_EMAILS/);
+  it('rejects admin emails outside the company domain', () => {
+    expect(() => loadConfig({ ...full, ADMIN_EMAILS: 'x@gmail.com' })).toThrow(/ADMIN_EMAILS/);
+  });
+
+  it('admin_emails_are_normalized_and_allowed_emails_is_ignored', () => {
+    const cfg = loadConfig({ ...full, ADMIN_EMAILS: 'Painel@mstiautomacao.com.br, b@mstiautomacao.com.br', ALLOWED_EMAILS: 'x@gmail.com' });
+    expect(cfg.adminEmails).toEqual(['painel@mstiautomacao.com.br', 'b@mstiautomacao.com.br']);
   });
 
   it('imap_defaults_to_the_smtp_mailbox_and_can_be_overridden', () => {

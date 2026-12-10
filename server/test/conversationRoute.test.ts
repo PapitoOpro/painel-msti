@@ -13,7 +13,7 @@ let app: FastifyInstance | undefined;
 async function setup(messages: (id: number) => Promise<ChatMessage[]>) {
   const sent: string[] = [];
   const mailer: Mailer = { sendCode: async (_to, code) => void sent.push(code) };
-  app = buildServer({ store: new Store(), mailer, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), secureCookie: false, messages });
+  app = buildServer({ store: new Store(), mailer, canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), secureCookie: false, messages });
   await app.ready();
   await app.inject({ method: 'POST', url: '/auth/request', payload: { email: EMAIL } });
   const res = await app.inject({ method: 'POST', url: '/auth/verify', payload: { email: EMAIL, code: sent[0] } });

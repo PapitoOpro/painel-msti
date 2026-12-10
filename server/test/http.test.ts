@@ -20,7 +20,7 @@ async function setup(extra: Partial<Parameters<typeof buildServer>[0]> = {}): Pr
   app = buildServer({
     store,
     mailer,
-    allowedEmails: [EMAIL],
+    canLogin: (e) => e === EMAIL,
     sessionSecret: 'x'.repeat(32),
     secureCookie: false,
     ...extra,
@@ -97,7 +97,7 @@ describe('http', () => {
   it('painel_paths_serve_the_spa_shell', async () => {
     const webDir = mkdtempSync(join(tmpdir(), 'painel-web-'));
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
-    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
+    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), webDir });
     await app.ready();
     for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/', '/painel/equipe', '/painel/equipe/', '/painel/coordenacao', '/painel/coordenacao/']) {
       const res = await app.inject({ method: 'GET', url });
@@ -233,7 +233,7 @@ describe('http', () => {
   it('coordenacao_shell_route_serves_index', async () => {
     const webDir = mkdtempSync(join(tmpdir(), 'painel-web-'));
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
-    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, allowedEmails: [EMAIL], sessionSecret: 'x'.repeat(32), webDir });
+    app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), webDir });
     await app.ready();
     for (const url of ['/painel/coordenacao', '/painel/coordenacao/']) {
       expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
