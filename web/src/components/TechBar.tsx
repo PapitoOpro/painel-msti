@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 
-type Tool = 'painel' | 'ferramentas' | 'desempenho' | 'equipe' | 'coordenacao';
+type Tool = 'painel' | 'ferramentas' | 'desempenho' | 'equipe' | 'coordenacao' | 'cadastro';
 
-const TOOLS: { id: Tool; label: string; href: string; only?: 'suporte' | 'gestor' | 'coordenador' | 'socio' }[] = [
+const TOOLS: { id: Tool; label: string; href: string; only?: 'suporte' | 'gestor' | 'coordenador' | 'socio' | 'admin' }[] = [
   { id: 'painel', label: 'Painel', href: '/painel' },
   { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas/' },
   { id: 'desempenho', label: 'Meu desempenho', href: '/painel/desempenho', only: 'suporte' },
   { id: 'equipe', label: 'Desempenho da equipe', href: '/painel/equipe', only: 'gestor' },
   { id: 'coordenacao', label: 'Minhas metas', href: '/painel/coordenacao', only: 'coordenador' },
   { id: 'coordenacao', label: 'Coordenação', href: '/painel/coordenacao', only: 'socio' },
+  { id: 'cadastro', label: 'Cadastro', href: '/painel/cadastro', only: 'admin' },
 ];
-type Me = { email: string; suporte?: boolean; gestor?: boolean; coordenador?: boolean; socio?: boolean };
+type Me = { email: string; admin?: boolean; suporte?: boolean; gestor?: boolean; coordenador?: boolean; socio?: boolean };
 
 interface Props {
   /** Ferramenta aberta; ausente na página inicial da área. */

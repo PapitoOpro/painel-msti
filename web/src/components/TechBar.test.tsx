@@ -53,6 +53,21 @@ describe('TechBar', () => {
     expect(screen.queryByRole('link', { name: 'Meu desempenho' })).toBeNull();
   });
 
+  it('shows_cadastro_only_for_admin', async () => {
+    f.mockResolvedValue(Response.json({ email: 'painel@mstiautomacao.com.br', admin: true }));
+    render(<TechBar current="cadastro" />);
+    const link = await screen.findByRole('link', { name: 'Cadastro' });
+    expect(link.getAttribute('href')).toBe('/painel/cadastro');
+    expect(link.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('hides_cadastro_for_non_admin', async () => {
+    f.mockResolvedValue(Response.json({ email: 'kaue@mstiautomacao.com.br', gestor: true, socio: true }));
+    render(<TechBar current="painel" />);
+    await screen.findByText('kaue@mstiautomacao.com.br');
+    expect(screen.queryByRole('link', { name: 'Cadastro' })).toBeNull();
+  });
+
   it('shows_team_link_only_for_managers', async () => {
     f.mockResolvedValue(Response.json({ email: 'kaue@mstiautomacao.com.br', suporte: false, gestor: true }));
     render(<TechBar current="equipe" />);

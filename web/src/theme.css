@@ -291,3 +291,29 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .coord__error { color: #ff8f93; margin: 8px 0 0; }
 :root[data-theme='light'] .coord__status--cumprida { color: #1a7f52; }
 :root[data-theme='light'] .coord__status--nao_cumprida { color: #a51d2d; }
+
+/* Cadastro da equipe (/painel/cadastro): só o administrador */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.cad__intro { color: var(--muted); margin: 0 0 16px; }
+.perf .card + .card { margin-top: 16px; }
+.cad__form { display: grid; gap: 14px; max-width: 560px; }
+.cad__form h2 { margin: 0; font-size: 1.1rem; }
+.cad__field { display: grid; gap: 4px; }
+.cad__field > label { font-weight: 600; }
+.cad__field small { color: var(--muted); }
+.cad__form input[type='text'], .cad__form input[type='email'], .cad__form input[type='password'], .cad__form select { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; font: inherit; }
+.cad__form input[readonly] { color: var(--muted); }
+.cad__form input:focus-visible, .cad__form select:focus-visible, .cad__form button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cad__flags { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 6px; margin: 0; }
+.cad__flags legend { font-weight: 600; padding: 0 4px; }
+.cad__flags label, .cad__check { display: flex; gap: 8px; align-items: baseline; }
+.cad__actions { display: flex; gap: 8px; }
+.cad__primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.cad__primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.cad__table { width: 100%; border-collapse: collapse; }
+.cad__table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.85rem; padding: 8px; border-bottom: 1px solid var(--line); }
+.cad__table td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.cad__tag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 0.8rem; margin: 2px 4px 2px 0; }
+.cad__row-actions { white-space: nowrap; text-align: right; }
+.cad__row-actions button { padding: 5px 12px; font-size: 0.85rem; margin-left: 6px; }
+@media (max-width: 720px) { .cad__table thead { display: none; } .cad__table tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line); } .cad__table td { border: 0; padding: 2px 0; } .cad__row-actions { text-align: left; } .cad__row-actions button { margin: 4px 6px 0 0; } }

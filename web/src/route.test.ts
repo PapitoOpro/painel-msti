@@ -17,6 +17,12 @@ describe('route', () => {
     expect(routeOf('/painel/equipe/')).toBe('equipe');
   });
 
+  it('cadastro_has_its_own_route', () => {
+    expect(routeOf('/painel/cadastro')).toBe('cadastro');
+    expect(routeOf('/painel/cadastro/')).toBe('cadastro');
+    expect(routeOf('/painel/cadastrox')).toBe('portal');
+  });
+
   it('coordenacao_has_its_own_route', () => {
     expect(routeOf('/painel/coordenacao')).toBe('coordenacao');
     expect(routeOf('/painel/coordenacao/')).toBe('coordenacao');

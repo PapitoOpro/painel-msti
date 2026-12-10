@@ -210,3 +210,29 @@ export interface CoordView {
   pendente: number;
   canMark: boolean;
 }
+
+/** /api/cadastro: one person of the team registry (the mailbox password never comes back). */
+export interface PessoaView {
+  email: string;
+  name: string;
+  role: 'tecnico' | 'apoio';
+  suporte: boolean;
+  gestor: boolean;
+  coordenador: boolean;
+  socio: boolean;
+  wootdeskName?: string;
+  temSenha: boolean;
+}
+
+/** Body of PUT /api/cadastro/:email (POST adds `email`). Empty pass keeps the current one. */
+export interface PessoaInput {
+  name: string;
+  role: 'tecnico' | 'apoio';
+  suporte: boolean;
+  gestor: boolean;
+  coordenador: boolean;
+  socio: boolean;
+  wootdeskName?: string;
+  pass?: string;
+  limparSenha?: boolean;
+}
