@@ -39,7 +39,7 @@ const envSchema = z.object({
     .default('financeiro@mstiautomacao.com.br')
     .transform((v) => v.trim().toLowerCase())
     .refine((v) => /^[^\s@]+@[^\s@]+$/.test(v), { message: 'must be an e-mail address' }),
-  SLA_LIMIT_MIN: z.coerce.number().positive().default(10),
+  SLA_LIMIT_MIN: z.coerce.number().positive().default(15),
   HOLIDAYS: z
     .string()
     .default('')

@@ -41,7 +41,7 @@ describe('loadConfig', () => {
 
   it('sla_defaults_and_parsing', () => {
     const def = loadConfig(full);
-    expect(def.sla).toEqual({ limitMin: 10, holidays: [] });
+    expect(def.sla).toEqual({ limitMin: 15, holidays: [] });
     expect(def.ignoreAgents).toEqual(['Agente TV']);
     const cfg = loadConfig({ ...full, SLA_LIMIT_MIN: '7', HOLIDAYS: '2026-12-25, 2027-01-01', IGNORE_AGENTS: 'Agente TV,Robo' });
     expect(cfg.sla).toEqual({ limitMin: 7, holidays: ['2026-12-25', '2027-01-01'] });
