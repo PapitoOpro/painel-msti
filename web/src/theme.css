@@ -183,6 +183,20 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .matrix thead th { color: var(--muted); font-weight: 600; font-size: 0.75rem; border-top: 0; }
 .matrix th:first-child { text-align: left; font-weight: 600; }
 .matrix tbody td { color: var(--text); }
+.matrix__pick { background: transparent; border: 1px solid transparent; color: inherit; padding: 2px 8px; font: inherit; border-radius: var(--radius); }
+.matrix__pick:hover { border-color: var(--accent); }
+.matrix__pick[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.matrix__pick:focus-visible, .stat--button:focus-visible, .tickets a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stat--button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 0 4px; text-align: left; color: inherit; }
+.stat--button:hover { border-bottom-color: var(--line); }
+.stat--button[aria-pressed='true'] { border-bottom-color: var(--accent); }
+.tickets { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.tickets__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tickets__head h3 { margin: 0; }
+.tickets__close { padding: 2px 10px; font-size: 1rem; line-height: 1.2; }
+.tickets__list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+.tickets__list a { display: inline-block; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--accent); text-decoration: none; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.tickets__list a:hover { border-color: var(--accent); }
 
 /* ---------- Barra da área técnica (igual nas Ferramentas) ---------- */
 .techbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 20px; height: 56px; padding: 0 16px; background: var(--brand-indigo); color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }

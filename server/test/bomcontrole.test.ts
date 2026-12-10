@@ -327,6 +327,45 @@ describe('live board tickets', () => {
   });
 });
 
+describe('ticket numbers behind the counts', () => {
+  const w = (id: number, agent: string | null, stage: string, openedAt: string, updatedAt = openedAt): WebTicket => ({ id, agent, stage, openedAt, updatedAt });
+  const live = {
+    at: '2026-11-25T20:00:00.000Z',
+    tickets: [
+      w(301, 'Victor', 'Parado', '2025-09-09T20:00:00Z'),
+      w(10, 'Victor', 'Fazendo', '2026-11-25T13:00:00Z'),
+      w(12, 'Victor', 'Fazendo', '2026-11-25T14:00:00Z'),
+      w(11, 'Victor', 'Feito', '2026-11-20T13:00:00Z', '2026-11-25T15:00:00Z'),
+      w(5, 'Comercial', 'Fazer', '2026-11-25T14:00:00Z'),
+      w(3, 'Rafael', 'Fechado', '2026-11-24T13:00:00Z', '2026-11-25T09:00:00Z'),
+    ],
+  };
+  const d = buildBomControleData([], { closedStages: ['Feito', 'Pago', 'Fechado'], mailboxes, now: NOW, live });
+
+  it('lists_each_technician_stage_newest_first_and_leaves_support_and_archived_out', () => {
+    expect(d.ticketIds.byAgentStage).toEqual({ Victor: { Parado: [301], Fazendo: [12, 10], Feito: [11] } });
+  });
+
+  it('lists_open_and_finished_tickets_matching_their_counts', () => {
+    expect(d.ticketIds.open).toEqual([301, 12, 10, 5]);
+    expect(d.ticketIds.open).toHaveLength(d.open);
+    expect(d.ticketIds.finished).toEqual([11]);
+  });
+
+  it('lists_opened_and_closed_in_each_period_overall_and_by_agent', () => {
+    expect(d.ticketIds.periods.today).toEqual({ opened: [12, 10, 5], closed: [11], byAgent: { Victor: { opened: [12, 10], closed: [11] } } });
+    expect(d.ticketIds.periods.week.closed).toEqual([11, 3]);
+    expect(d.ticketIds.periods.week.byAgent.Rafael).toEqual({ opened: [3], closed: [3] });
+  });
+
+  it('numbers_event_tickets_and_leaves_unmatched_report_rows_without_a_number', () => {
+    const report: ReportSnapshot = parseReport(REPORT_CSV, REPORT_SENT);
+    const r = buildBomControleData([ev('n', '2026-11-25T14:00:00Z', 92, 'created')], { closedStages: ['Feito', 'Pago', 'Fechado'], mailboxes, now: NOW, report });
+    expect(r.ticketIds.open).toEqual([92]);
+    expect(r.open).toBe(4);
+  });
+});
+
 describe('collector with the board', () => {
   const base = { loadMailboxes: () => mailboxes, sync: async () => ({ events: [], cursor: { uidValidity: '1', lastUid: 1 } }), closedStages: ['Feito'], now: () => NOW, syncEveryMs: 60_000 };
 

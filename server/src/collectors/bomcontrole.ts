@@ -1,5 +1,5 @@
 import { logger } from '../logger.js';
-import type { BomControleData, BomControlePeriod, Collector, PeriodId } from '../types.js';
+import type { BomControleData, BomControlePeriod, BomControleTicketIds, Collector, PeriodId, TicketIdsInPeriod } from '../types.js';
 import type { TicketEvent } from './bomcontroleEvents.js';
 import type { Cursor, EventLog } from './bomcontroleLog.js';
 import type { Mailbox } from './bomcontroleMailboxes.js';
@@ -16,6 +16,8 @@ const spDay = (d: Date | string): string => new Date(new Date(d).getTime() - SP_
 const norm = (s: string): string => s.trim().toLowerCase();
 
 interface Ticket {
+  /** Bom Controle's ticket number; unknown for report rows no notification has been matched to. */
+  number?: number;
   stage?: string;
   agent?: string;
   createdAt?: string;
@@ -35,6 +37,12 @@ export interface ReduceOptions {
   /** Bom Controle archives ("Fechado") a ticket this many days after it is marked "Feito". Default 2. */
   autoCloseDays?: number;
 }
+
+/** Newest first, like the board. */
+const newestFirst = (ids: number[]): number[] => [...ids].sort((a, b) => b - a);
+const push = (list: number[], n: number | undefined): void => {
+  if (n !== undefined) list.push(n);
+};
 
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Offsets from today (São Paulo), both ends inclusive. */
@@ -68,7 +76,7 @@ export function buildBomControleData(events: TicketEvent[], opts: ReduceOptions)
     const isClosed = closed.has(norm(w.stage));
     // An archived ticket's last update is the automatic closing; the technician finished it that many days before.
     const doneAt = norm(w.stage) === 'fechado' ? new Date(new Date(w.updatedAt).getTime() - autoCloseDays * 86_400_000).toISOString() : w.updatedAt;
-    tickets.set(`w${w.id}`, { stage: w.stage, agent: w.agent ?? undefined, createdAt: w.openedAt, closedAt: isClosed ? doneAt : undefined, closedBy: isClosed ? (w.agent ?? undefined) : undefined });
+    tickets.set(`w${w.id}`, { number: w.id, stage: w.stage, agent: w.agent ?? undefined, createdAt: w.openedAt, closedAt: isClosed ? doneAt : undefined, closedBy: isClosed ? (w.agent ?? undefined) : undefined });
   }
   // Latest-opened rows first: when titles repeat, a notification most likely belongs to the newest one.
   for (const ids of rowsByKey.values()) ids.sort((a, b) => (tickets.get(b)!.createdAt ?? '').localeCompare(tickets.get(a)!.createdAt ?? ''));
@@ -84,6 +92,7 @@ export function buildBomControleData(events: TicketEvent[], opts: ReduceOptions)
     }
     const t = tickets.get(id) ?? {};
     tickets.set(id, t);
+    t.number = e.ticket;
     if (e.kind === 'created') {
       t.createdAt = e.at;
       t.stage ??= INITIAL_STAGE;
@@ -111,6 +120,9 @@ export function buildBomControleData(events: TicketEvent[], opts: ReduceOptions)
   const finished = new Map<string, number>();
   // Every technician gets a row, even with no ticket; keyed by the name Bom Controle prints.
   const agentStages = new Map<string, Map<string, number>>(opts.mailboxes.filter((m) => m.role === 'tecnico').map((m) => [m.name, new Map()]));
+  const openIds: number[] = [];
+  const finishedIds: number[] = [];
+  const agentStageIds: Record<string, Record<string, number[]>> = {};
   let open = 0;
   for (const t of tickets.values()) {
     if (!t.stage) continue;
@@ -118,41 +130,56 @@ export function buildBomControleData(events: TicketEvent[], opts: ReduceOptions)
       const stages = agentStages.get(t.agent) ?? new Map<string, number>();
       stages.set(t.stage, (stages.get(t.stage) ?? 0) + 1);
       agentStages.set(t.agent, stages);
+      const byStage = (agentStageIds[t.agent] ??= {});
+      push((byStage[t.stage] ??= []), t.number);
     }
     if (closed.has(norm(t.stage))) {
       // Done by the technician but not yet archived by Bom Controle ("Fechado" tickets are history, not listed).
-      if (norm(t.stage) !== 'fechado') finished.set(t.stage, (finished.get(t.stage) ?? 0) + 1);
+      if (norm(t.stage) !== 'fechado') {
+        finished.set(t.stage, (finished.get(t.stage) ?? 0) + 1);
+        push(finishedIds, t.number);
+      }
       continue;
     }
     open++;
+    push(openIds, t.number);
     byStage.set(t.stage, (byStage.get(t.stage) ?? 0) + 1);
     if (t.agent && !supportNames.has(norm(t.agent))) byAgent.set(t.agent, (byAgent.get(t.agent) ?? 0) + 1);
   }
 
   const today = spDay(opts.now);
-  const period = (offsets: [number, number]): BomControlePeriod => {
+  const periodIds = {} as BomControleTicketIds['periods'];
+  const period = (id: PeriodId): BomControlePeriod => {
+    const offsets = RANGES[id];
     const from = addDays(today, offsets[0]);
     const to = addDays(today, offsets[1]);
     const within = (at: string | undefined): boolean => !!at && spDay(at) >= from && spDay(at) <= to;
     const agents = new Map<string, { opened: number; closed: number }>();
-    const bump = (name: string | undefined, k: 'opened' | 'closed'): void => {
+    const ids: TicketIdsInPeriod = { opened: [], closed: [] };
+    const agentIds: Record<string, TicketIdsInPeriod> = {};
+    const bump = (name: string | undefined, k: 'opened' | 'closed', n: number | undefined): void => {
       if (!name || supportNames.has(norm(name))) return;
       const row = agents.get(name) ?? { opened: 0, closed: 0 };
       row[k]++;
       agents.set(name, row);
+      push((agentIds[name] ??= { opened: [], closed: [] })[k], n);
     };
     let opened = 0;
     let closedCount = 0;
     for (const t of tickets.values()) {
       if (within(t.createdAt)) {
         opened++;
-        bump(t.agent, 'opened');
+        push(ids.opened, t.number);
+        bump(t.agent, 'opened', t.number);
       }
       if (within(t.closedAt)) {
         closedCount++;
-        bump(t.closedBy ?? t.agent, 'closed');
+        push(ids.closed, t.number);
+        bump(t.closedBy ?? t.agent, 'closed', t.number);
       }
     }
+    const byNewest = (p: TicketIdsInPeriod): TicketIdsInPeriod => ({ opened: newestFirst(p.opened), closed: newestFirst(p.closed) });
+    periodIds[id] = { ...byNewest(ids), byAgent: Object.fromEntries(Object.entries(agentIds).map(([name, p]) => [name, byNewest(p)])) };
     return {
       from,
       to,
@@ -164,18 +191,25 @@ export function buildBomControleData(events: TicketEvent[], opts: ReduceOptions)
     };
   };
 
+  const periods = Object.fromEntries((Object.keys(RANGES) as PeriodId[]).map((id) => [id, period(id)])) as Record<PeriodId, BomControlePeriod>;
   return {
     lastEventAt: sorted.at(-1)?.at ?? null,
     reportAt: report?.sentAt ?? null,
     liveAt: live?.at ?? null,
     open,
-    periods: Object.fromEntries((Object.keys(RANGES) as PeriodId[]).map((id) => [id, period(RANGES[id])])) as Record<PeriodId, BomControlePeriod>,
+    periods,
     byAgent: [...byAgent].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => ({ name, open: n })),
     agents: [...agentStages]
       .map(([name, m]) => ({ name, stages: [...m].map(([stage, count]) => ({ stage, count })) }))
       .sort((a, b) => b.stages.reduce((n, s) => n + s.count, 0) - a.stages.reduce((n, s) => n + s.count, 0) || a.name.localeCompare(b.name)),
     finished: [...finished].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stage, count]) => ({ stage, count })),
     byStage: [...byStage].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([stage, count]) => ({ stage, count })),
+    ticketIds: {
+      open: newestFirst(openIds),
+      finished: newestFirst(finishedIds),
+      byAgentStage: Object.fromEntries(Object.entries(agentStageIds).map(([agent, m]) => [agent, Object.fromEntries(Object.entries(m).map(([stage, ids]) => [stage, newestFirst(ids)]))])),
+      periods: periodIds,
+    },
   };
 }
 

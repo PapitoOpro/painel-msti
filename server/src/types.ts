@@ -74,6 +74,22 @@ export interface BomControleData {
   agents: { name: string; stages: { stage: string; count: number }[] }[];
   /** Tickets in a closed stage other than "Fechado" (e.g. Feito, Pago): finished, waiting to be archived. */
   finished: { stage: string; count: number }[];
+  /** Ticket numbers behind the counts above, newest first, for the panel to list on click. */
+  ticketIds: BomControleTicketIds;
+}
+
+export interface TicketIdsInPeriod {
+  opened: number[];
+  closed: number[];
+}
+
+/** Tickets known only from the scheduled report have no number, so a list can be shorter than its count. */
+export interface BomControleTicketIds {
+  open: number[];
+  finished: number[];
+  /** Technician → stage → numbers: the same tickets as `agents`. */
+  byAgentStage: Record<string, Record<string, number[]>>;
+  periods: Record<PeriodId, TicketIdsInPeriod & { byAgent: Record<string, TicketIdsInPeriod> }>;
 }
 
 export interface ThreeCxAgent {

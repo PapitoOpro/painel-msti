@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BomControlePanel } from './BomControlePanel';
+import { BomControlePanel, ticketUrl } from './BomControlePanel';
 import type { BomControleData, BomControlePeriod } from '../types';
 
 afterEach(cleanup);
@@ -43,7 +43,20 @@ const data: BomControleData = {
     { stage: 'Feito', count: 5 },
     { stage: 'Pago', count: 1 },
   ],
+  ticketIds: {
+    open: [301, 120],
+    finished: [99, 98, 97, 96, 95, 94],
+    byAgentStage: { 'Ana Lima': { Fazendo: [109, 108, 107, 106, 105, 104, 103, 102, 101], Feito: [99, 98] } },
+    periods: {
+      today: { opened: [204, 203, 202, 201], closed: [99, 98], byAgent: { 'Ana Lima': { opened: [204, 203, 202, 201], closed: [99, 98] } } },
+      yesterday: { opened: [], closed: [], byAgent: {} },
+      week: { opened: [], closed: [], byAgent: {} },
+      month: { opened: [], closed: [], byAgent: {} },
+    },
+  },
 };
+
+const listed = (): string[] => Array.from(screen.getByRole('region', { name: 'Chamados' }).querySelectorAll('a')).map((a) => a.textContent ?? '');
 
 describe('BomControlePanel', () => {
   it('shows_open_now_and_the_period_counts_for_today_by_default', () => {
@@ -94,6 +107,47 @@ describe('BomControlePanel', () => {
     expect(Array.from(ana.querySelectorAll('td')).map((c) => c.textContent)).toEqual(['4', '2', '·', '9', '·', '·', '2']);
     const caio = screen.getByRole('row', { name: /Caio/ });
     expect(Array.from(caio.querySelectorAll('td')).map((c) => c.textContent)).toEqual(['0', '0', '·', '·', '·', '·', '·']);
+  });
+
+  it('lists_the_tickets_of_a_table_number_with_links_to_bom_controle_and_closes_on_a_second_click', () => {
+    render(<BomControlePanel data={data} />);
+    expect(screen.queryByRole('region', { name: 'Chamados' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ana Lima, Fazendo: 9' }));
+    expect(screen.getByRole('heading', { name: 'Ana Lima · Fazendo (9)' })).toBeTruthy();
+    expect(listed()).toEqual(['#109', '#108', '#107', '#106', '#105', '#104', '#103', '#102', '#101']);
+    const link = screen.getByRole('link', { name: '#109' });
+    expect(link.getAttribute('href')).toBe(ticketUrl(109));
+    expect(link.getAttribute('target')).toBe('_blank');
+    fireEvent.click(screen.getByRole('button', { name: 'Ana Lima, Fazendo: 9' }));
+    expect(screen.queryByRole('region', { name: 'Chamados' })).toBeNull();
+  });
+
+  it('links_to_the_ticket_page_of_bom_controle', () => {
+    expect(ticketUrl(301)).toBe('https://new.bomcontrole.com.br/service-desk/tickets/301');
+  });
+
+  it('lists_the_tickets_behind_a_top_number_and_says_how_many_have_no_number', () => {
+    render(<BomControlePanel data={data} />);
+    fireEvent.click(screen.getByRole('button', { name: /Em aberto agora/ }));
+    expect(listed()).toEqual(['#301', '#120']);
+    expect(screen.getByText('21 sem número (vindos do relatório diário).')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar lista' }));
+    expect(screen.queryByRole('region', { name: 'Chamados' })).toBeNull();
+  });
+
+  it('keeps_the_period_list_in_step_with_the_period_buttons', () => {
+    render(<BomControlePanel data={data} />);
+    fireEvent.click(screen.getByRole('button', { name: /Abertos \(19\/11\)/ }));
+    expect(listed()).toEqual(['#204', '#203', '#202', '#201']);
+    fireEvent.click(screen.getByRole('button', { name: 'Ontem' }));
+    expect(screen.getByRole('heading', { name: 'Abertos (18/11) (7)' })).toBeTruthy();
+    expect(screen.getByText(/Números indisponíveis/)).toBeTruthy();
+  });
+
+  it('leaves_zero_and_empty_cells_as_plain_text', () => {
+    render(<BomControlePanel data={data} />);
+    const caio = screen.getByRole('row', { name: /Caio/ });
+    expect(caio.querySelectorAll('button')).toHaveLength(0);
   });
 
   it('period_buttons_change_the_opened_and_closed_columns', () => {
