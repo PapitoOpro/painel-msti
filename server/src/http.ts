@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { z } from 'zod';
 import { registerAuth, type Mailer } from './auth.js';
+import { registerCadastro } from './cadastro/routes.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type DeliveryId, type DeliveryStatus } from './desempenho/coordStore.js';
 import type { CoordView, DesempenhoView, TeamView } from './desempenho/service.js';
 import { logger } from './logger.js';
@@ -15,6 +16,8 @@ export interface ServerDeps {
   mailer: Mailer;
   canLogin: (email: string) => boolean;
   isAdmin?: (email: string) => boolean;
+  /** data/mailboxes.json: enables the admin's team registry (/api/cadastro). */
+  cadastroFile?: string;
   sessionSecret: string;
   secureCookie?: boolean;
   webDir?: string;
@@ -61,6 +64,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));
+
+  if (deps.cadastroFile) registerCadastro(app, { file: deps.cadastroFile, isAdmin: deps.isAdmin ?? (() => false) });
 
   app.get('/api/snapshot', { preHandler: app.requireSession }, async () => deps.store.get());
 
@@ -164,6 +169,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     app.get('/painel/equipe/', shell);
     app.get('/painel/coordenacao', shell);
     app.get('/painel/coordenacao/', shell);
+    app.get('/painel/cadastro', shell);
+    app.get('/painel/cadastro/', shell);
   }
 
   return app;

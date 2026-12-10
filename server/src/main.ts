@@ -93,6 +93,7 @@ const app = buildServer({
   mailer: createSmtpMailer(config.smtp),
   canLogin,
   isAdmin,
+  cadastroFile: mailboxesFile,
   sessionSecret: config.sessionSecret,
   webDir: resolve(process.cwd(), '../web/dist'),
   messages: createMessagesFetcher(config),

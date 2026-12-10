@@ -99,7 +99,7 @@ describe('http', () => {
     writeFileSync(join(webDir, 'index.html'), '<!doctype html><div id="root"></div>');
     app = buildServer({ store: new Store(), mailer: { sendCode: async () => undefined }, canLogin: (e) => e === EMAIL, sessionSecret: 'x'.repeat(32), webDir });
     await app.ready();
-    for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/', '/painel/equipe', '/painel/equipe/', '/painel/coordenacao', '/painel/coordenacao/']) {
+    for (const url of ['/', '/painel', '/painel/', '/painel/desempenho', '/painel/desempenho/', '/painel/equipe', '/painel/equipe/', '/painel/coordenacao', '/painel/coordenacao/', '/painel/cadastro', '/painel/cadastro/']) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode, url).toBe(200);
       expect(res.body, url).toContain('id="root"');
