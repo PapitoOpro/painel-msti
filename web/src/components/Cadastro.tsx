@@ -29,10 +29,11 @@ interface Draft extends PessoaInput {
   limparSenha: boolean;
 }
 
+// Apoio by default: every técnico gets a row on the support board, so that is a deliberate choice.
 const empty = (): Draft => ({
   email: '',
   name: '',
-  role: 'tecnico',
+  role: 'apoio',
   suporte: false,
   gestor: false,
   coordenador: false,

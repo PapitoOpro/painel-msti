@@ -61,8 +61,15 @@ describe('Cadastro', () => {
     await waitFor(() => expect(calls('POST')).toHaveLength(1));
     const [url, init] = calls('POST')[0]!;
     expect(url).toBe('/api/cadastro');
-    expect(JSON.parse(String(init!.body))).toMatchObject({ email: 'novo@mstiautomacao.com.br', name: 'Novo', role: 'tecnico', gestor: true, suporte: false, pass: 'abc' });
+    expect(JSON.parse(String(init!.body))).toMatchObject({ email: 'novo@mstiautomacao.com.br', name: 'Novo', role: 'apoio', gestor: true, suporte: false, pass: 'abc' });
     await waitFor(() => expect(listLoads()).toBe(2));
+  });
+
+  it('new_person_starts_as_apoio_so_nobody_lands_on_the_support_board_by_mistake', async () => {
+    render(<Cadastro navigate={go} />);
+    await screen.findByText('Victor');
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir pessoa' }));
+    expect((screen.getByLabelText('Tipo') as HTMLSelectElement).value).toBe('apoio');
   });
 
   it('edit_sends_put_without_pass_when_blank', async () => {

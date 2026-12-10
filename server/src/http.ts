@@ -139,12 +139,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       'x-accel-buffering': 'no',
     });
     streams.add(res);
+    // The session is checked again before every write: someone removed from the registry stops receiving at once.
+    // Ending the response makes the browser reconnect, which then gets 401.
+    const stillAllowed = (): boolean => {
+      if (app.sessionEmail(req)) return true;
+      res.end();
+      return false;
+    };
     const send = (snap: unknown): void => {
-      res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
+      if (stillAllowed()) res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
     };
     send(deps.store.get());
     const unsubscribe = deps.store.subscribe(send);
-    const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
+    const heartbeat = setInterval(() => {
+      if (stillAllowed()) res.write(': ping\n\n');
+    }, HEARTBEAT_MS);
     req.raw.on('close', () => {
       clearInterval(heartbeat);
       unsubscribe();

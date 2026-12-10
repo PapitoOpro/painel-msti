@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { loadConfig } from './config.js';
+import { makeLoginRules } from './cadastro/login.js';
 import { logger } from './logger.js';
 import { buildServer } from './http.js';
 import { createSmtpMailer } from './mailer.js';
@@ -76,18 +77,9 @@ const collectors: Collector<unknown>[] = [
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);
 void desempenho.refresh();
 const desempenhoTimer = setInterval(() => void desempenho.refresh(), config.desempenho.refreshMs);
-const isAdmin = (email: string): boolean => config.adminEmails.includes(email.toLowerCase());
-/** Admins always; everyone else while listed in data/mailboxes.json (an unreadable file leaves only the admins). */
-const canLogin = (email: string): boolean => {
-  if (isAdmin(email)) return true;
-  try {
-    const e = email.toLowerCase();
-    return loadMailboxes(mailboxesFile).some((m) => m.email === e);
-  } catch (err) {
-    logger.error({ error: err instanceof Error ? err.message : String(err) }, 'cadastro: cannot read mailboxes for login');
-    return false;
-  }
-};
+const { isAdmin, canLogin } = makeLoginRules(config.adminEmails, () => loadMailboxes(mailboxesFile), (err) =>
+  logger.error({ error: err instanceof Error ? err.message : String(err) }, 'cadastro: cannot read mailboxes for login'),
+);
 const app = buildServer({
   store,
   mailer: createSmtpMailer(config.smtp),

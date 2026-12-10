@@ -81,6 +81,27 @@ describe('http', () => {
     expect(buf).toContain('"open":7');
   });
 
+  it('stream_ends_when_the_person_is_removed', async () => {
+    const people = new Set([EMAIL]);
+    const { app, store, cookie } = await setup({ canLogin: (e) => people.has(e) });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const addr = app.server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const res = await fetch(`http://127.0.0.1:${port}/api/stream`, { headers: { cookie } });
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!buf.includes('event: snapshot')) buf += dec.decode((await reader.read()).value);
+    people.delete(EMAIL);
+    store.set('wootdesk', { status: 'ok', data: { open: 7, unassigned: 0, firstResponseAvgSec: null, byAgent: [] }, updatedAt: 'now' });
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+    }
+    expect(buf).not.toContain('"open":7');
+  });
+
   it('close_completes_promptly_even_with_an_open_stream', async () => {
     const { app, cookie } = await setup();
     await app.listen({ port: 0, host: '127.0.0.1' });
