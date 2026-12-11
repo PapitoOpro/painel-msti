@@ -311,6 +311,7 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .coord__send { display: grid; gap: 8px; justify-items: start; margin-top: 16px; }
 .coord__send h2 { margin: 0; font-size: 1.05rem; }
 .coord__send p { margin: 0; }
+.coord__send button:disabled { opacity: 0.5; cursor: not-allowed; }
 .coord__ok { color: #4be3a0; margin: 0; }
 :root[data-theme='light'] .coord__ok { color: #1a7f52; }
 :root[data-theme='light'] .coord__status--cumprida { color: #1a7f52; }
