@@ -73,6 +73,11 @@ export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
         />
         <Stat label="Na fila" value={data.queueWaiting} />
       </div>
+      {abandoned && (
+        <button type="button" className="abandoned__toggle" aria-expanded={showAbandoned} onClick={() => setShowAbandoned((v) => !v)}>
+          {showAbandoned ? 'Ocultar abandonadas' : `Mostrar abandonadas (${abandoned.length})`}
+        </button>
+      )}
       {abandoned && showAbandoned && <AbandonedList items={abandoned} />}
 
       <h3>Chamadas em andamento</h3>

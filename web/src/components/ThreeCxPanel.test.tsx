@@ -135,6 +135,19 @@ describe('ThreeCxPanel abandoned list', () => {
     expect(screen.getByText('Tentou retornar (Rildo às 09:10)')).toBeTruthy();
   });
 
+  it('visible_button_shows_and_hides_the_list', () => {
+    render(<ThreeCxPanel data={{ ...base, abandonedToday }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar abandonadas (2)' }));
+    expect(screen.getByText('Sem retorno')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar abandonadas' }));
+    expect(screen.queryByText('Sem retorno')).toBeNull();
+  });
+
+  it('no_visible_button_when_call_log_unavailable', () => {
+    render(<ThreeCxPanel data={base} />);
+    expect(screen.queryByRole('button', { name: /abandonadas/ })).toBeNull();
+  });
+
   it('shows_empty_message_when_no_abandoned', () => {
     render(<ThreeCxPanel data={{ ...base, abandonedToday: [] }} />);
     fireEvent.click(screen.getByRole('button', { name: /Perdidas hoje/ }));
