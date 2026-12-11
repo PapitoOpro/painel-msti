@@ -89,9 +89,22 @@ const SEND_FAILED = 'Não foi possível enviar. Tente de novo.';
 const when = (iso: string): string =>
   new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Partners send the closed month's percentages (team and coordination) to finance. */
+interface Preview {
+  to: string;
+  cc: string | null;
+  subject: string;
+  html: string;
+}
+
+const errorOf = async (res: Response): Promise<string> => {
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  return (body.error && SEND_ERROR[body.error]) ?? SEND_FAILED;
+};
+
+/** Partners preview, then send, the closed month's percentages (team per goal and coordination) to finance. */
 function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
   const [sending, setSending] = useState(false);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const pendentes = view.entregas.filter((d) => d.status === 'pendente').length;
   const blocked =
@@ -101,18 +114,31 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
         ? `Marque ${pendentes === 1 ? 'a entrega pendente' : `as ${pendentes} entregas pendentes`} antes de enviar.`
         : null;
 
+  const openPreview = async () => {
+    setSending(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/desempenho/coordenacao/fechamento/preview', { credentials: 'same-origin' });
+      if (res.ok) setPreview((await res.json()) as Preview);
+      else setResult({ ok: false, msg: await errorOf(res) });
+    } catch {
+      setResult({ ok: false, msg: SEND_FAILED });
+    } finally {
+      setSending(false);
+    }
+  };
+
   const send = async () => {
-    if (view.envio && !window.confirm(`O fechamento de ${monthName(view.month)} já foi enviado. Enviar de novo?`)) return;
     setSending(true);
     setResult(null);
     try {
       const res = await fetch('/api/desempenho/coordenacao/fechamento', { method: 'POST', credentials: 'same-origin' });
       if (res.ok) {
+        setPreview(null);
         setResult({ ok: true, msg: 'Enviado ao financeiro.' });
         onSent();
       } else {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setResult({ ok: false, msg: (body.error && SEND_ERROR[body.error]) ?? SEND_FAILED });
+        setResult({ ok: false, msg: await errorOf(res) });
       }
     } catch {
       setResult({ ok: false, msg: SEND_FAILED });
@@ -131,9 +157,33 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
         </p>
       )}
       {blocked && <p className="coord__meta">{blocked}</p>}
-      <button type="button" disabled={blocked !== null || sending} onClick={() => void send()}>
-        {sending ? 'Enviando…' : view.envio ? 'Enviar de novo' : 'Enviar ao financeiro'}
-      </button>
+      {preview ? (
+        <div className="coord__preview">
+          <p className="coord__meta">
+            Para: {preview.to}
+            {preview.cc ? ` · cópia: ${preview.cc}` : ''}
+          </p>
+          <p className="coord__meta">Assunto: {preview.subject}</p>
+          {view.envio && (
+            <p className="coord__meta">
+              Já enviado por {view.envio.by} em {when(view.envio.at)}; confirmar envia de novo.
+            </p>
+          )}
+          <iframe title="Prévia do e-mail" sandbox="" srcDoc={preview.html} className="coord__preview-frame" />
+          <div className="coord__preview-actions">
+            <button type="button" disabled={sending} onClick={() => void send()}>
+              {sending ? 'Enviando…' : 'Confirmar envio'}
+            </button>
+            <button type="button" disabled={sending} onClick={() => setPreview(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" disabled={blocked !== null || sending} onClick={() => void openPreview()}>
+          {view.envio ? 'Enviar de novo' : 'Enviar ao financeiro'}
+        </button>
+      )}
       {result && (
         <p className={result.ok ? 'coord__ok' : 'coord__error'} role={result.ok ? 'status' : 'alert'}>
           {result.msg}

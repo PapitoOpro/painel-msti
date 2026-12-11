@@ -187,10 +187,28 @@ describe('Coordenacao', () => {
       expect(screen.getByText('Marque as 2 entregas pendentes antes de enviar.')).toBeTruthy();
     });
 
+    const PREVIEW = '/api/desempenho/coordenacao/fechamento/preview';
+    const SEND = '/api/desempenho/coordenacao/fechamento';
+    const preview = { to: 'financeiro@mstiautomacao.com.br', cc: 'marcos@mstiautomacao.com.br', subject: 'Fechamento do variável · novembro de 2026', html: '<p>tabela</p>' };
+    const posted = (): boolean => f.mock.calls.some(([u, i]) => u === SEND && (i as RequestInit | undefined)?.method === 'POST');
+
+    it('shows_preview_before_sending', async () => {
+      reply((url) => (url === PREVIEW ? Response.json(preview) : Response.json(fechado())));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      await screen.findByText('Assunto: Fechamento do variável · novembro de 2026');
+      expect(screen.getByText('Para: financeiro@mstiautomacao.com.br · cópia: marcos@mstiautomacao.com.br')).toBeTruthy();
+      const frame = screen.getByTitle('Prévia do e-mail') as HTMLIFrameElement;
+      expect(frame.getAttribute('sandbox')).toBe('');
+      expect(frame.getAttribute('srcdoc')).toBe('<p>tabela</p>');
+      expect(posted()).toBe(false);
+    });
+
     it('sends_and_reloads', async () => {
       let sent = false;
       reply((url, init) => {
-        if (url === '/api/desempenho/coordenacao/fechamento' && init?.method === 'POST') {
+        if (url === PREVIEW) return Response.json(preview);
+        if (url === SEND && init?.method === 'POST') {
           sent = true;
           return new Response(null, { status: 204 });
         }
@@ -198,25 +216,43 @@ describe('Coordenacao', () => {
       });
       render(<Coordenacao navigate={go} />);
       fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar envio' }));
       expect((await screen.findByRole('status')).textContent).toBe('Enviado ao financeiro.');
       await screen.findByText('Enviado por Marcos em 02/12, 10:00.');
       expect(screen.getByRole('button', { name: 'Enviar de novo' })).toBeTruthy();
+      expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
     });
 
-    it('resend_asks_first', async () => {
-      const confirm = vi.fn(() => false);
-      vi.stubGlobal('confirm', confirm);
-      reply(() => Response.json(fechado({ envio: { by: 'Marcos', at: '2026-12-02T13:00:00.000Z' } })));
+    it('cancel_closes_preview', async () => {
+      reply((url) => (url === PREVIEW ? Response.json(preview) : Response.json(fechado())));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
+      expect(posted()).toBe(false);
+    });
+
+    it('resend_warns_in_preview', async () => {
+      reply((url) => (url === PREVIEW ? Response.json(preview) : Response.json(fechado({ envio: { by: 'Marcos', at: '2026-12-02T13:00:00.000Z' } }))));
       render(<Coordenacao navigate={go} />);
       fireEvent.click(await screen.findByRole('button', { name: 'Enviar de novo' }));
-      expect(confirm).toHaveBeenCalledWith('O fechamento de novembro já foi enviado. Enviar de novo?');
-      expect(f.mock.calls.some(([u]) => u === '/api/desempenho/coordenacao/fechamento')).toBe(false);
+      await screen.findByText('Já enviado por Marcos em 02/12, 10:00; confirmar envia de novo.');
+      expect(posted()).toBe(false);
+    });
+
+    it('preview_error_shows_message', async () => {
+      reply((url) => (url === PREVIEW ? Response.json({ error: 'entregas_pendentes' }, { status: 409 }) : Response.json(fechado())));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      expect((await screen.findByRole('alert')).textContent).toBe('Ainda há entregas pendentes neste mês.');
+      expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
     });
 
     it('shows_send_failure', async () => {
-      reply((url) => (url === '/api/desempenho/coordenacao/fechamento' ? Response.json({ error: 'send_failed' }, { status: 502 }) : Response.json(fechado())));
+      reply((url) => (url === PREVIEW ? Response.json(preview) : url === SEND ? Response.json({ error: 'send_failed' }, { status: 502 }) : Response.json(fechado())));
       render(<Coordenacao navigate={go} />);
       fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar envio' }));
       expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível enviar. Tente de novo.');
     });
   });

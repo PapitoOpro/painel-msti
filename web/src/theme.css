@@ -343,3 +343,7 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .cad__row-actions { white-space: nowrap; text-align: right; }
 .cad__row-actions button { padding: 5px 12px; font-size: 0.85rem; margin-left: 6px; }
 @media (max-width: 720px) { .cad__table thead { display: none; } .cad__table tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line); } .cad__table td { border: 0; padding: 2px 0; white-space: normal !important; overflow-wrap: anywhere; } .cad__row-actions { text-align: left; } .cad__row-actions button { margin: 4px 6px 0 0; } }
+
+.coord__preview { display: grid; gap: 6px; }
+.coord__preview-frame { width: 100%; height: 420px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.coord__preview-actions { display: flex; gap: 8px; }
