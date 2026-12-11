@@ -96,6 +96,8 @@ export function createThreeCxCollector(
   cfg: Config,
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
+  /** Most time a poll waits for the call log; the 3CX card must not wait on it (scheduler timeout is 10 s). */
+  callLogBudgetMs = 4000,
 ): Collector<ThreeCxData> {
   const { url, clientId, clientSecret } = cfg.threecx;
   let token: { value: string; expiresAt: number } | null = null;
@@ -185,6 +187,28 @@ export function createThreeCxCollector(
     }
   }
 
+  // A slow call log never holds the card: wait at most callLogBudgetMs, keep the fetch running and use its result next poll.
+  let abandonedLast: ThreeCxAbandoned[] | null = null;
+  let abandonedInFlight: Promise<void> | null = null;
+  async function abandonedWithinBudget(counted: Set<string>, ignored: Set<string>): Promise<ThreeCxAbandoned[] | null> {
+    if (!abandonedInFlight) {
+      abandonedInFlight = abandonedToday(counted, ignored)
+        .then((r) => {
+          abandonedLast = r;
+        })
+        .finally(() => {
+          abandonedInFlight = null;
+        });
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const budget = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, callLogBudgetMs);
+    });
+    await Promise.race([abandonedInFlight, budget]);
+    clearTimeout(timer);
+    return abandonedLast;
+  }
+
   return {
     id: 'threecx',
     async collect(): Promise<ThreeCxData> {
@@ -237,7 +261,7 @@ export function createThreeCxCollector(
 
       // sequential on purpose: 3CX keeps one token per client, parallel 401 retries would revoke each other's token
       const report = await queueReport(counted, ignored);
-      const abandoned = await abandonedToday(counted, ignored);
+      const abandoned = await abandonedWithinBudget(counted, ignored);
       return {
         activeCalls: calls.length,
         missedToday: report?.missed ?? null,

@@ -52,8 +52,8 @@ describe('threecx collector', () => {
         { agents: ['Ana'], seconds: 300 },
       ],
       abandonedToday: [
-        { at: '2026-12-11T12:30:00.25Z', phone: '11900000003', contact: null, outcome: 'semRetorno', agent: null, outcomeAt: null },
-        { at: '2026-12-11T12:10:00Z', phone: '11900000001', contact: 'Restaurante Teste', outcome: 'retornada', agent: 'Agente 101', outcomeAt: '2026-12-11T13:00:00.5Z' },
+        { at: '2026-12-11T12:30:00.250Z', phone: '11900000003', contact: null, outcome: 'semRetorno', agent: null, outcomeAt: null },
+        { at: '2026-12-11T12:10:00.000Z', phone: '11900000001', contact: 'Restaurante Teste', outcome: 'retornada', agent: 'Agente 101', outcomeAt: '2026-12-11T13:00:00.500Z' },
       ],
     });
   });
@@ -69,6 +69,15 @@ describe('threecx collector', () => {
     expect(pages[0]).toContain('hidePcalls=true');
     expect(decodeURIComponent(pages[1])).toContain('$skip=1000');
     expect(data.abandonedToday).toEqual([]);
+  });
+
+  it('slow_call_log_does_not_hold_the_card', async () => {
+    const { fetchFn } = setup({ callLog: () => new Promise<Response>(() => {}) as unknown as Response });
+    const started = Date.now();
+    const data = await createThreeCxCollector(cfg, fetchFn, Date.now, 50).collect();
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(data.abandonedToday).toBeNull();
+    expect(data.missedToday).toBe(5);
   });
 
   it('call_log_failure_keeps_card_and_sets_null', async () => {

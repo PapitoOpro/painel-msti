@@ -24,19 +24,19 @@ describe('classifyAbandoned', () => {
   it('marks_returned_when_outbound_after_abandon_was_answered', () => {
     const out = classifyAbandoned([...abandoned('a', '2026-12-11T12:14:00Z'), outbound('2026-12-11T12:31:00Z', 'Victor (1001)', true)], counted, ignored);
     expect(out).toEqual([
-      { at: '2026-12-11T12:14:00Z', phone: PHONE, contact: null, outcome: 'retornada', agent: 'Victor', outcomeAt: '2026-12-11T12:31:00Z' },
+      { at: '2026-12-11T12:14:00.000Z', phone: PHONE, contact: null, outcome: 'retornada', agent: 'Victor', outcomeAt: '2026-12-11T12:31:00.000Z' },
     ]);
   });
 
   it('marks_client_called_again_when_new_inbound_answered', () => {
     const out = classifyAbandoned([...abandoned('a', '2026-12-11T13:02:00Z'), ...answeredInbound('b', '2026-12-11T13:05:00Z', 'Thiago (1002)')], counted, ignored);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ outcome: 'clienteLigou', agent: 'Thiago', outcomeAt: '2026-12-11T13:05:00Z' });
+    expect(out[0]).toMatchObject({ outcome: 'clienteLigou', agent: 'Thiago', outcomeAt: '2026-12-11T13:05:00.000Z' });
   });
 
   it('marks_tried_when_outbound_unanswered', () => {
     const out = classifyAbandoned([...abandoned('a', '2026-12-11T13:02:00Z'), outbound('2026-12-11T13:10:00Z', 'Rildo (1003)', false)], counted, ignored);
-    expect(out[0]).toMatchObject({ outcome: 'tentou', agent: 'Rildo', outcomeAt: '2026-12-11T13:10:00Z' });
+    expect(out[0]).toMatchObject({ outcome: 'tentou', agent: 'Rildo', outcomeAt: '2026-12-11T13:10:00.000Z' });
   });
 
   it('prefers_returned_over_client_called_again', () => {
@@ -54,7 +54,7 @@ describe('classifyAbandoned', () => {
       counted,
       ignored,
     );
-    expect(out[0]).toMatchObject({ agent: 'Victor', outcomeAt: '2026-12-11T13:20:00Z' });
+    expect(out[0]).toMatchObject({ agent: 'Victor', outcomeAt: '2026-12-11T13:20:00.000Z' });
   });
 
   it('ignores_outbound_before_abandon', () => {
@@ -68,7 +68,7 @@ describe('classifyAbandoned', () => {
   });
 
   it('ignores_calls_answered_by_an_extension', () => {
-    expect(classifyAbandoned(answeredInbound('a', '2026-12-11T12:00:00Z', 'Thiago (1002)'), counted, ignored)).toEqual([]);
+    expect(classifyAbandoned(answeredInbound('a', '2026-12-11T12:00:00.000Z', 'Thiago (1002)'), counted, ignored)).toEqual([]);
   });
 
   it('ignores_queues_not_counted', () => {
@@ -99,8 +99,18 @@ describe('classifyAbandoned', () => {
       ignored,
     );
     expect(out.map((a) => [a.at, a.outcome])).toEqual([
-      ['2026-12-11T12:30:00Z', 'retornada'],
-      ['2026-12-11T12:00:00Z', 'retornada'],
+      ['2026-12-11T12:30:00.000Z', 'retornada'],
+      ['2026-12-11T12:00:00.000Z', 'retornada'],
     ]);
+  });
+
+  it('ignores_inbound_answered_by_ignored_agent', () => {
+    const out = classifyAbandoned([...abandoned('a', '2026-12-11T12:00:00Z'), ...answeredInbound('b', '2026-12-11T12:10:00Z', 'Telepol Manutenção (1099)')], counted, ignored);
+    expect(out[0].outcome).toBe('semRetorno');
+  });
+
+  it('normalizes_3cx_microsecond_times_to_iso_milliseconds', () => {
+    const out = classifyAbandoned([...abandoned('a', '2026-12-11T12:59:49.172792Z'), outbound('2026-12-11T13:05:01.5Z', 'Victor (1001)', true)], counted, ignored);
+    expect(out[0]).toMatchObject({ at: '2026-12-11T12:59:49.172Z', outcomeAt: '2026-12-11T13:05:01.500Z' });
   });
 });
