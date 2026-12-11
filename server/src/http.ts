@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { registerAuth, type Mailer } from './auth.js';
 import { registerCadastro } from './cadastro/routes.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type DeliveryId, type DeliveryStatus } from './desempenho/coordStore.js';
-import type { CoordView, DesempenhoView, SendResult, TeamView } from './desempenho/service.js';
+import type { CoordView, DesempenhoView, FechamentoPreview, SendResult, TeamView } from './desempenho/service.js';
 import { logger } from './logger.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
@@ -36,6 +36,7 @@ export interface ServerDeps {
       input: { month: string; id: DeliveryId; status: DeliveryStatus; obs: string },
     ): 'ok' | 'forbidden' | 'invalid';
     sendFechamento?(email: string): Promise<SendResult>;
+    previewFechamento?(email: string): FechamentoPreview | Exclude<SendResult, 'ok'>;
   };
 }
 
@@ -112,6 +113,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (r === 'forbidden') return reply.code(403).send({ error: 'forbidden' });
       if (r === 'invalid') return reply.code(400).send({ error: 'invalid_body' });
       return reply.code(204).send();
+    });
+    // The closing e-mail as it would go now; nothing is sent or recorded.
+    app.get('/api/desempenho/coordenacao/fechamento/preview', { preHandler: app.requireSession }, async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      if (!desempenho.previewFechamento) return reply.code(403).send({ error: 'forbidden' });
+      const r = desempenho.previewFechamento(app.sessionEmail(req)!);
+      if (r === 'forbidden') return reply.code(403).send({ error: 'forbidden' });
+      if (typeof r === 'string') return reply.code(409).send({ error: r });
+      return r;
     });
     // Sends the closed month to finance; who sends comes from the session only.
     app.post('/api/desempenho/coordenacao/fechamento', { preHandler: app.requireSession }, async (req, reply) => {

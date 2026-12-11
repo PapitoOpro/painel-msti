@@ -497,6 +497,31 @@ describe('desempenho service', () => {
       expect(svc.coordView(MARCOS, '2026-11')!.envio).toEqual({ by: 'Marcos', at: NOW.toISOString() });
     });
 
+    it('preview_matches_what_is_sent', async () => {
+      const { svc, sent } = ready();
+      const p = svc.previewFechamento(MARCOS);
+      expect(p).toMatchObject({ to: 'financeiro@mstiautomacao.com.br', cc: MARCOS });
+      expect(await svc.sendFechamento(MARCOS)).toBe('ok');
+      expect(typeof p === 'object' && p.subject).toBe(sent[0]!.subject);
+      expect(typeof p === 'object' && p.html).toBe(sent[0]!.html);
+    });
+
+    it('preview_does_not_send_or_record', () => {
+      const { svc, sent, coord } = ready();
+      svc.previewFechamento(MARCOS);
+      expect(sent).toHaveLength(0);
+      expect(coord.month('2026-11').envio).toBeNull();
+    });
+
+    it('preview_refuses_like_send', () => {
+      const { svc, coord } = ready();
+      expect(svc.previewFechamento('carla@mstiautomacao.com.br')).toBe('forbidden');
+      coord.mark('2026-11', 'relatorio', 'pendente', '', MARCOS, NOW);
+      expect(svc.previewFechamento(MARCOS)).toBe('entregas_pendentes');
+      const b = service({ fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      expect(b.svc.previewFechamento(MARCOS)).toBe('sem_equipe');
+    });
+
     it('no_cc_when_finance_sends_it', async () => {
       const fin: Mailbox = { ...marcos, email: 'financeiro@mstiautomacao.com.br', name: 'Karen' };
       const { svc, sent } = ready({ mailboxes: [victor, carla, fin] });

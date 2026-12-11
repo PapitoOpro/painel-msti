@@ -279,6 +279,26 @@ describe('http', () => {
     expect(pend.json()).toEqual({ error: 'entregas_pendentes' });
   });
 
+  it('fechamento_preview_routes_results_to_status_codes', async () => {
+    type Preview = ReturnType<NonNullable<Dep['previewFechamento']>>;
+    let result: Preview = { to: 'fin@x', cc: null, subject: 'S', html: '<p>h</p>' };
+    const { app, cookie } = await setup({ desempenho: dep({ previewFechamento: () => result }) });
+    const get = () => app.inject({ method: 'GET', url: '/api/desempenho/coordenacao/fechamento/preview', headers: { cookie } });
+    expect((await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao/fechamento/preview' })).statusCode).toBe(401);
+    const ok = await get();
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual(result);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    result = 'forbidden';
+    expect((await get()).statusCode).toBe(403);
+    result = 'sem_equipe';
+    const r = await get();
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toEqual({ error: 'sem_equipe' });
+    const none = await setup({ desempenho: dep() });
+    expect((await none.app.inject({ method: 'GET', url: '/api/desempenho/coordenacao/fechamento/preview', headers: { cookie: none.cookie } })).statusCode).toBe(403);
+  });
+
   it('fechamento_send_failure_is_502_without_details', async () => {
     const { app, cookie } = await setup({
       desempenho: dep({ sendFechamento: async () => { throw new Error('smtp 535 senha'); } }),

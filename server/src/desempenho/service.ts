@@ -3,7 +3,7 @@ import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
 import { countBacklog } from './backlog.js';
-import { buildFechamentoMail } from './fechamento.js';
+import { buildFechamentoMail, type FechamentoMail } from './fechamento.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus, type TeamMetas } from './coordStore.js';
 import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
@@ -182,6 +182,15 @@ export interface DesempenhoService {
   markDelivery(email: string, input: MarkInput): 'ok' | 'forbidden' | 'invalid';
   /** Partners send the closed month (the previous one) to finance; a send failure throws. */
   sendFechamento(email: string): Promise<SendResult>;
+  /** The e-mail sendFechamento would send now, without sending or recording anything. */
+  previewFechamento(email: string): FechamentoPreview | Exclude<SendResult, 'ok'>;
+}
+
+export interface FechamentoPreview {
+  to: string;
+  cc: string | null;
+  subject: string;
+  html: string;
 }
 
 function sumInputs(all: ViewInputs[], month: string): ViewInputs {
@@ -282,6 +291,42 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     const variavel: Record<string, VariableEstimate | null> = {};
     for (const v of people) variavel[v.person] = estimateVariable(v);
     return { inputs, people, variavel, media: teamAverage(Object.values(variavel)) };
+  }
+
+  /** Checks and builds the closing e-mail; the preview and the send share it so what is shown is what goes. */
+  function prepareFechamento(email: string):
+    | Exclude<SendResult, 'ok'>
+    | { mail: FechamentoMail; to: string; cc: string | undefined; by: string; month: string; at: Date; send: NonNullable<DesempenhoDeps['fechamento']>['send'] } {
+    const fechamento = deps.fechamento;
+    const roles = coordRoles(email);
+    if (!fechamento || !roles?.partner || roles.coordinator) return 'forbidden';
+    const month = previousMonth(spMonth(now()));
+    const view = service.coordView(email, month)!;
+    if (view.equipe.media === null || view.estimativa === null) return 'sem_equipe';
+    if (view.entregas.some((e) => e.status === 'pendente')) return 'entregas_pendentes';
+    const { mailboxes } = roles;
+    const by = email.toLowerCase();
+    const sender = mailboxes.find((m) => m.email === by)?.name ?? by;
+    const pessoas = Object.entries(deps.coord.month(month).equipe?.pessoas ?? {})
+      .map(([name, percent]) => ({ name, percent }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const entregasPct = round1(DELIVERY_PCT * view.entregas.filter((e) => e.status === 'cumprida').length);
+    const at = now();
+    const mail = buildFechamentoMail({
+      month,
+      pessoas,
+      media: view.equipe.media,
+      coordenador: mailboxes.find((m) => m.coordenador)?.name ?? null,
+      fatiaEquipe: round1(view.estimativa - entregasPct),
+      entregas: view.entregas.map(({ id, status, obs }) => ({ id, status, obs })),
+      entregasPct,
+      totalCoord: view.estimativa,
+      sentBy: sender,
+      sentAt: at,
+      metas: deps.coord.month(month).equipe?.metas ?? null,
+    });
+    const to = fechamento.to.toLowerCase();
+    return { mail, to, cc: by !== to ? by : undefined, by, month, at, send: fechamento.send };
   }
 
   /** The register and this login's coordination roles; null when the register cannot be read (callers fail closed). */
@@ -420,41 +465,20 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       };
     },
 
+    previewFechamento(email) {
+      const p = prepareFechamento(email);
+      if (typeof p === 'string') return p;
+      return { to: p.to, cc: p.cc ?? null, subject: p.mail.subject, html: p.mail.html };
+    },
+
     async sendFechamento(email) {
-      const fechamento = deps.fechamento;
-      const roles = coordRoles(email);
-      if (!fechamento || !roles?.partner || roles.coordinator) return 'forbidden';
-      const month = previousMonth(spMonth(now()));
-      const view = service.coordView(email, month)!;
-      if (view.equipe.media === null || view.estimativa === null) return 'sem_equipe';
-      if (view.entregas.some((e) => e.status === 'pendente')) return 'entregas_pendentes';
-      const { mailboxes } = roles;
-      const by = email.toLowerCase();
-      const sender = mailboxes.find((m) => m.email === by)?.name ?? by;
-      const pessoas = Object.entries(deps.coord.month(month).equipe?.pessoas ?? {})
-        .map(([name, percent]) => ({ name, percent }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-      const entregasPct = round1(DELIVERY_PCT * view.entregas.filter((e) => e.status === 'cumprida').length);
-      const at = now();
-      const mail = buildFechamentoMail({
-        month,
-        pessoas,
-        media: view.equipe.media,
-        coordenador: mailboxes.find((m) => m.coordenador)?.name ?? null,
-        fatiaEquipe: round1(view.estimativa - entregasPct),
-        entregas: view.entregas.map(({ id, status, obs }) => ({ id, status, obs })),
-        entregasPct,
-        totalCoord: view.estimativa,
-        sentBy: sender,
-        sentAt: at,
-        metas: deps.coord.month(month).equipe?.metas ?? null,
-      });
-      const to = fechamento.to.toLowerCase();
-      await fechamento.send({ to, ...(by !== to ? { cc: by, replyTo: by } : {}), ...mail });
+      const p = prepareFechamento(email);
+      if (typeof p === 'string') return p;
+      await p.send({ to: p.to, ...(p.cc ? { cc: p.cc, replyTo: p.cc } : {}), ...p.mail });
       // Never the content: names, percentages and notes stay out of the logs.
-      logger.info({ by, month }, 'desempenho: closing sent to finance');
+      logger.info({ by: p.by, month: p.month }, 'desempenho: closing sent to finance');
       try {
-        deps.coord.recordSent(month, by, at);
+        deps.coord.recordSent(p.month, p.by, p.at);
       } catch (err) {
         warn('desempenho: closing sent but not recorded', err);
       }
