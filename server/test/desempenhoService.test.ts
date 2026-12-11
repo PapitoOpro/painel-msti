@@ -458,10 +458,16 @@ describe('desempenho service', () => {
 
   describe('fechamento ao financeiro', () => {
     const MARCOS = 'marcos@mstiautomacao.com.br';
-    function ready(opts: { mailboxes?: Mailbox[]; send?: (m: FechamentoMessage) => Promise<void> } = {}) {
+    type Svc = ReturnType<typeof service>['svc'];
+    /** Sends the way the screen does: preview first, then confirm with its version. */
+    const sendVia = async (svc: Svc, email: string) => {
+      const p = svc.previewFechamento(email);
+      return svc.sendFechamento(email, typeof p === 'object' ? p.versao : '');
+    };
+    function ready(opts: { mailboxes?: Mailbox[]; send?: (m: FechamentoMessage) => Promise<void>; now?: () => Date } = {}) {
       const sent: FechamentoMessage[] = [];
       const send = opts.send ?? (async (m: FechamentoMessage) => void sent.push(m));
-      const s = service({ ...(opts.mailboxes ? { mailboxes: opts.mailboxes } : {}), fechamento: { to: 'Financeiro@mstiautomacao.com.br', send } });
+      const s = service({ ...(opts.mailboxes ? { mailboxes: opts.mailboxes } : {}), ...(opts.now ? { now: opts.now } : {}), fechamento: { to: 'Financeiro@mstiautomacao.com.br', send } });
       s.coord.recordTeam('2026-11', 80, { Victor: 90, 'Gabriela Rocha': 70, Thiago: null }, new Date('2026-11-30T20:00:00-03:00'), {
         Victor: { prazo: { value: 91, situation: 'atingida', fewCases: false } },
       });
@@ -480,7 +486,7 @@ describe('desempenho service', () => {
 
     it('sends_closed_month_and_records_it', async () => {
       const { svc, sent, coord } = ready();
-      expect(await svc.sendFechamento('Marcos@mstiautomacao.com.br')).toBe('ok');
+      expect(await sendVia(svc, 'Marcos@mstiautomacao.com.br')).toBe('ok');
       expect(sent).toHaveLength(1);
       const m = sent[0]!;
       expect(m).toMatchObject({ to: 'financeiro@mstiautomacao.com.br', cc: MARCOS, replyTo: MARCOS });
@@ -501,9 +507,26 @@ describe('desempenho service', () => {
       const { svc, sent } = ready();
       const p = svc.previewFechamento(MARCOS);
       expect(p).toMatchObject({ to: 'financeiro@mstiautomacao.com.br', cc: MARCOS });
-      expect(await svc.sendFechamento(MARCOS)).toBe('ok');
+      expect(await svc.sendFechamento(MARCOS, typeof p === 'object' ? p.versao : '')).toBe('ok');
       expect(typeof p === 'object' && p.subject).toBe(sent[0]!.subject);
       expect(typeof p === 'object' && p.html).toBe(sent[0]!.html);
+    });
+
+    it('send_refuses_stale_preview', async () => {
+      const { svc, sent, coord } = ready();
+      const before = svc.previewFechamento(MARCOS);
+      coord.mark('2026-11', 'implantacao', 'nao_cumprida', 'outra obs', MARCOS, NOW);
+      expect(await svc.sendFechamento(MARCOS, typeof before === 'object' ? before.versao : '')).toBe('previa_desatualizada');
+      expect(sent).toHaveLength(0);
+      expect(await sendVia(svc, MARCOS)).toBe('ok');
+    });
+
+    it('preview_version_ignores_the_clock', async () => {
+      let clock = NOW;
+      const { svc } = ready({ now: () => clock });
+      const p = svc.previewFechamento(MARCOS);
+      clock = new Date(NOW.getTime() + 5 * 60_000);
+      expect(await svc.sendFechamento(MARCOS, typeof p === 'object' ? p.versao : '')).toBe('ok');
     });
 
     it('preview_does_not_send_or_record', () => {
@@ -525,30 +548,30 @@ describe('desempenho service', () => {
     it('no_cc_when_finance_sends_it', async () => {
       const fin: Mailbox = { ...marcos, email: 'financeiro@mstiautomacao.com.br', name: 'Karen' };
       const { svc, sent } = ready({ mailboxes: [victor, carla, fin] });
-      expect(await svc.sendFechamento(fin.email)).toBe('ok');
+      expect(await sendVia(svc, fin.email)).toBe('ok');
       expect(sent[0]!.cc).toBeUndefined();
     });
 
     it('refuses_coordinator_and_others', async () => {
       const { svc, sent } = ready();
-      expect(await svc.sendFechamento('carla@mstiautomacao.com.br')).toBe('forbidden');
-      expect(await svc.sendFechamento('victor@mstiautomacao.com.br')).toBe('forbidden');
-      expect(await service().svc.sendFechamento(MARCOS)).toBe('forbidden');
+      expect(await sendVia(svc, 'carla@mstiautomacao.com.br')).toBe('forbidden');
+      expect(await sendVia(svc, 'victor@mstiautomacao.com.br')).toBe('forbidden');
+      expect(await sendVia(service().svc, MARCOS)).toBe('forbidden');
       expect(sent).toHaveLength(0);
     });
 
     it('refuses_pending_deliveries_or_missing_team', async () => {
       const a = ready();
       a.coord.mark('2026-11', 'backlog', 'pendente', '', MARCOS, NOW);
-      expect(await a.svc.sendFechamento(MARCOS)).toBe('entregas_pendentes');
+      expect(await sendVia(a.svc, MARCOS)).toBe('entregas_pendentes');
       const b = service({ fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
-      expect(await b.svc.sendFechamento(MARCOS)).toBe('sem_equipe');
+      expect(await sendVia(b.svc, MARCOS)).toBe('sem_equipe');
       expect(a.sent).toHaveLength(0);
     });
 
     it('send_failure_throws_and_records_nothing', async () => {
       const { svc, coord } = ready({ send: async () => { throw new Error('smtp down'); } });
-      await expect(svc.sendFechamento(MARCOS)).rejects.toThrow('smtp down');
+      await expect(sendVia(svc, MARCOS)).rejects.toThrow('smtp down');
       expect(coord.month('2026-11').envio).toBeNull();
     });
   });

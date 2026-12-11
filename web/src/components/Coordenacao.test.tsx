@@ -189,7 +189,7 @@ describe('Coordenacao', () => {
 
     const PREVIEW = '/api/desempenho/coordenacao/fechamento/preview';
     const SEND = '/api/desempenho/coordenacao/fechamento';
-    const preview = { to: 'financeiro@mstiautomacao.com.br', cc: 'marcos@mstiautomacao.com.br', subject: 'Fechamento do variável · novembro de 2026', html: '<p>tabela</p>' };
+    const preview = { to: 'financeiro@mstiautomacao.com.br', cc: 'marcos@mstiautomacao.com.br', subject: 'Fechamento do variável · novembro de 2026', html: '<p>tabela</p>', versao: 'v1' };
     const posted = (): boolean => f.mock.calls.some(([u, i]) => u === SEND && (i as RequestInit | undefined)?.method === 'POST');
 
     it('shows_preview_before_sending', async () => {
@@ -218,6 +218,8 @@ describe('Coordenacao', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Confirmar envio' }));
       expect((await screen.findByRole('status')).textContent).toBe('Enviado ao financeiro.');
+      const call = f.mock.calls.find(([u, i]) => u === SEND && (i as RequestInit | undefined)?.method === 'POST')!;
+      expect(JSON.parse(String((call[1] as RequestInit).body))).toEqual({ versao: 'v1' });
       await screen.findByText('Enviado por Marcos em 02/12, 10:00.');
       expect(screen.getByRole('button', { name: 'Enviar de novo' })).toBeTruthy();
       expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
@@ -245,6 +247,15 @@ describe('Coordenacao', () => {
       render(<Coordenacao navigate={go} />);
       fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
       expect((await screen.findByRole('alert')).textContent).toBe('Ainda há entregas pendentes neste mês.');
+      expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
+    });
+
+    it('stale_preview_closes_and_asks_to_reopen', async () => {
+      reply((url) => (url === PREVIEW ? Response.json(preview) : url === SEND ? Response.json({ error: 'previa_desatualizada' }, { status: 409 }) : Response.json(fechado())));
+      render(<Coordenacao navigate={go} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar ao financeiro' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar envio' }));
+      expect((await screen.findByRole('alert')).textContent).toBe('O fechamento mudou desde a prévia. Abra a prévia de novo.');
       expect(screen.queryByTitle('Prévia do e-mail')).toBeNull();
     });
 

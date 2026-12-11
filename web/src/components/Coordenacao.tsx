@@ -84,6 +84,7 @@ const SEND_ERROR: Record<string, string> = {
   entregas_pendentes: 'Ainda há entregas pendentes neste mês.',
   sem_equipe: 'Sem a média da equipe guardada para este mês.',
   forbidden: 'Você não pode enviar o fechamento.',
+  previa_desatualizada: 'O fechamento mudou desde a prévia. Abra a prévia de novo.',
 };
 const SEND_FAILED = 'Não foi possível enviar. Tente de novo.';
 const when = (iso: string): string =>
@@ -94,6 +95,7 @@ interface Preview {
   cc: string | null;
   subject: string;
   html: string;
+  versao: string;
 }
 
 const errorOf = async (res: Response): Promise<string> => {
@@ -128,16 +130,23 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
     }
   };
 
-  const send = async () => {
+  const send = async (versao: string) => {
     setSending(true);
     setResult(null);
     try {
-      const res = await fetch('/api/desempenho/coordenacao/fechamento', { method: 'POST', credentials: 'same-origin' });
+      const res = await fetch('/api/desempenho/coordenacao/fechamento', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ versao }),
+      });
       if (res.ok) {
         setPreview(null);
         setResult({ ok: true, msg: 'Enviado ao financeiro.' });
         onSent();
       } else {
+        // a refused send leaves nothing to confirm: the partner opens a fresh preview
+        setPreview(null);
         setResult({ ok: false, msg: await errorOf(res) });
       }
     } catch {
@@ -171,7 +180,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
           )}
           <iframe title="Prévia do e-mail" sandbox="" srcDoc={preview.html} className="coord__preview-frame" />
           <div className="coord__preview-actions">
-            <button type="button" disabled={sending} onClick={() => void send()}>
+            <button type="button" disabled={sending} onClick={() => void send(preview.versao)}>
               {sending ? 'Enviando…' : 'Confirmar envio'}
             </button>
             <button type="button" disabled={sending} onClick={() => setPreview(null)}>

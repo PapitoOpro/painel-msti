@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '../src/logger.js';
 import { CoordStore, DELIVERY_IDS } from '../src/desempenho/coordStore.js';
+import { SITUATIONS } from '../src/desempenho/status.js';
 
 const sp = (iso: string): Date => new Date(`${iso}-03:00`);
 const file = (): string => join(mkdtempSync(join(tmpdir(), 'coord-')), 'coordenacao.json');
@@ -61,6 +62,13 @@ describe('CoordStore', () => {
   it('records_and_reloads_metas', () => {
     const f = file();
     const metas = { a: { prazo: { value: 91, situation: 'atingida' as const, fewCases: false }, respondidas: { value: null, situation: null, fewCases: true } } };
+    new CoordStore(f).recordTeam('2026-12', 70, { a: 70 }, sp('2026-12-06T10:00:00'), metas);
+    expect(new CoordStore(f).month('2026-12').equipe?.metas).toEqual(metas);
+  });
+
+  it('reloads_every_situation', () => {
+    const f = file();
+    const metas = Object.fromEntries(SITUATIONS.map((sit) => [sit, { prazo: { value: 1, situation: sit, fewCases: false } }]));
     new CoordStore(f).recordTeam('2026-12', 70, { a: 70 }, sp('2026-12-06T10:00:00'), metas);
     expect(new CoordStore(f).month('2026-12').equipe?.metas).toEqual(metas);
   });

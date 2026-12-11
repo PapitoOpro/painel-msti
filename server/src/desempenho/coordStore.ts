@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { logger } from '../logger.js';
 import type { MetricId } from './service.js';
-import type { Situation } from './status.js';
+import { SITUATIONS, type Situation } from './status.js';
 
 export type DeliveryId = 'relatorio' | 'treinamentos' | 'implantacao' | 'backlog';
 export const DELIVERY_STATUSES = ['cumprida', 'nao_cumprida', 'pendente'] as const;
@@ -45,7 +45,7 @@ const deliverySchema = z.object({
 });
 const metaSchema = z.object({
   value: z.number().nullable(),
-  situation: z.enum(['atingida', 'quase', 'atencao', 'abaixo']).nullable(),
+  situation: z.enum(SITUATIONS).nullable(),
   fewCases: z.boolean(),
 });
 const monthSchema = z.object({

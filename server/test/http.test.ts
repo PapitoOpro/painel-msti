@@ -262,15 +262,18 @@ describe('http', () => {
   });
 
   it('fechamento_routes_results_to_status_codes', async () => {
-    const calls: string[] = [];
+    const calls: [string, string][] = [];
     let result: Awaited<ReturnType<NonNullable<Dep['sendFechamento']>>> = 'ok';
     const { app, cookie } = await setup({
-      desempenho: dep({ sendFechamento: async (e) => (calls.push(e), result) }),
+      desempenho: dep({ sendFechamento: async (e, v) => (calls.push([e, v]), result) }),
     });
-    const post = () => app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } });
+    const post = () => app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie }, payload: { versao: 'v1' } });
     expect((await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } })).statusCode).toBe(400);
     expect((await post()).statusCode).toBe(204);
-    expect(calls).toEqual([EMAIL]);
+    expect(calls).toEqual([[EMAIL, 'v1']]);
+    result = 'previa_desatualizada';
+    expect((await post()).json()).toEqual({ error: 'previa_desatualizada' });
     result = 'forbidden';
     expect((await post()).statusCode).toBe(403);
     result = 'entregas_pendentes';
@@ -281,7 +284,7 @@ describe('http', () => {
 
   it('fechamento_preview_routes_results_to_status_codes', async () => {
     type Preview = ReturnType<NonNullable<Dep['previewFechamento']>>;
-    let result: Preview = { to: 'fin@x', cc: null, subject: 'S', html: '<p>h</p>' };
+    let result: Preview = { to: 'fin@x', cc: null, subject: 'S', html: '<p>h</p>', versao: 'v1' };
     const { app, cookie } = await setup({ desempenho: dep({ previewFechamento: () => result }) });
     const get = () => app.inject({ method: 'GET', url: '/api/desempenho/coordenacao/fechamento/preview', headers: { cookie } });
     expect((await app.inject({ method: 'GET', url: '/api/desempenho/coordenacao/fechamento/preview' })).statusCode).toBe(401);
@@ -303,7 +306,7 @@ describe('http', () => {
     const { app, cookie } = await setup({
       desempenho: dep({ sendFechamento: async () => { throw new Error('smtp 535 senha'); } }),
     });
-    const res = await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie } });
+    const res = await app.inject({ method: 'POST', url: '/api/desempenho/coordenacao/fechamento', headers: { cookie }, payload: { versao: 'v1' } });
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({ error: 'send_failed' });
   });

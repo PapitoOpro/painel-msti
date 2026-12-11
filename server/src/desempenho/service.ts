@@ -3,7 +3,8 @@ import type { ReportFetcher } from '../collectors/bomcontroleReport.js';
 import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
 import { countBacklog } from './backlog.js';
-import { buildFechamentoMail, type FechamentoMail } from './fechamento.js';
+import { createHash } from 'node:crypto';
+import { buildFechamentoMail, type FechamentoData, type FechamentoMail } from './fechamento.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus, type TeamMetas } from './coordStore.js';
 import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
@@ -87,7 +88,7 @@ export interface FechamentoMessage {
   html: string;
 }
 
-export type SendResult = 'ok' | 'forbidden' | 'sem_equipe' | 'entregas_pendentes';
+export type SendResult = 'ok' | 'forbidden' | 'sem_equipe' | 'entregas_pendentes' | 'previa_desatualizada';
 
 export interface MarkInput {
   month: string;
@@ -181,9 +182,10 @@ export interface DesempenhoService {
   /** Only partners mark deliveries, for the current or previous month. */
   markDelivery(email: string, input: MarkInput): 'ok' | 'forbidden' | 'invalid';
   /** Partners send the closed month (the previous one) to finance; a send failure throws. */
-  sendFechamento(email: string): Promise<SendResult>;
+  /** `versao` comes from the preview the partner saw; a different closing now is refused as 'previa_desatualizada'. */
+  sendFechamento(email: string, versao: string): Promise<SendResult>;
   /** The e-mail sendFechamento would send now, without sending or recording anything. */
-  previewFechamento(email: string): FechamentoPreview | Exclude<SendResult, 'ok'>;
+  previewFechamento(email: string): FechamentoPreview | Exclude<SendResult, 'ok' | 'previa_desatualizada'>;
 }
 
 export interface FechamentoPreview {
@@ -191,6 +193,8 @@ export interface FechamentoPreview {
   cc: string | null;
   subject: string;
   html: string;
+  /** Fingerprint of the closing's content (not of the send time); the send must echo it. */
+  versao: string;
 }
 
 function sumInputs(all: ViewInputs[], month: string): ViewInputs {
@@ -295,8 +299,8 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
 
   /** Checks and builds the closing e-mail; the preview and the send share it so what is shown is what goes. */
   function prepareFechamento(email: string):
-    | Exclude<SendResult, 'ok'>
-    | { mail: FechamentoMail; to: string; cc: string | undefined; by: string; month: string; at: Date; send: NonNullable<DesempenhoDeps['fechamento']>['send'] } {
+    | Exclude<SendResult, 'ok' | 'previa_desatualizada'>
+    | { mail: FechamentoMail; versao: string; to: string; cc: string | undefined; by: string; month: string; at: Date; send: NonNullable<DesempenhoDeps['fechamento']>['send'] } {
     const fechamento = deps.fechamento;
     const roles = coordRoles(email);
     if (!fechamento || !roles?.partner || roles.coordinator) return 'forbidden';
@@ -312,7 +316,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const entregasPct = round1(DELIVERY_PCT * view.entregas.filter((e) => e.status === 'cumprida').length);
     const at = now();
-    const mail = buildFechamentoMail({
+    const data: FechamentoData = {
       month,
       pessoas,
       media: view.equipe.media,
@@ -324,9 +328,12 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       sentBy: sender,
       sentAt: at,
       metas: deps.coord.month(month).equipe?.metas ?? null,
-    });
+    };
+    const mail = buildFechamentoMail(data);
+    const { sentAt: _changesEveryMinute, ...content } = data;
+    const versao = createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16);
     const to = fechamento.to.toLowerCase();
-    return { mail, to, cc: by !== to ? by : undefined, by, month, at, send: fechamento.send };
+    return { mail, versao, to, cc: by !== to ? by : undefined, by, month, at, send: fechamento.send };
   }
 
   /** The register and this login's coordination roles; null when the register cannot be read (callers fail closed). */
@@ -468,12 +475,13 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     previewFechamento(email) {
       const p = prepareFechamento(email);
       if (typeof p === 'string') return p;
-      return { to: p.to, cc: p.cc ?? null, subject: p.mail.subject, html: p.mail.html };
+      return { to: p.to, cc: p.cc ?? null, subject: p.mail.subject, html: p.mail.html, versao: p.versao };
     },
 
-    async sendFechamento(email) {
+    async sendFechamento(email, versao) {
       const p = prepareFechamento(email);
       if (typeof p === 'string') return p;
+      if (p.versao !== versao) return 'previa_desatualizada';
       await p.send({ to: p.to, ...(p.cc ? { cc: p.cc, replyTo: p.cc } : {}), ...p.mail });
       // Never the content: names, percentages and notes stay out of the logs.
       logger.info({ by: p.by, month: p.month }, 'desempenho: closing sent to finance');

@@ -35,11 +35,12 @@ export interface ServerDeps {
       email: string,
       input: { month: string; id: DeliveryId; status: DeliveryStatus; obs: string },
     ): 'ok' | 'forbidden' | 'invalid';
-    sendFechamento?(email: string): Promise<SendResult>;
-    previewFechamento?(email: string): FechamentoPreview | Exclude<SendResult, 'ok'>;
+    sendFechamento?(email: string, versao: string): Promise<SendResult>;
+    previewFechamento?(email: string): FechamentoPreview | Exclude<SendResult, 'ok' | 'previa_desatualizada'>;
   };
 }
 
+const SendBody = z.object({ versao: z.string().min(1).max(64) });
 const MonthQuery = z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).optional() });
 const DeliveryBody = z.object({
   mes: z.string().regex(/^\d{4}-\d{2}$/),
@@ -127,9 +128,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     app.post('/api/desempenho/coordenacao/fechamento', { preHandler: app.requireSession }, async (req, reply) => {
       void reply.header('cache-control', 'no-store');
       if (!desempenho.sendFechamento) return reply.code(403).send({ error: 'forbidden' });
+      const body = SendBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: 'invalid_body' });
       let r: SendResult;
       try {
-        r = await desempenho.sendFechamento(app.sessionEmail(req)!);
+        r = await desempenho.sendFechamento(app.sessionEmail(req)!, body.data.versao);
       } catch (err) {
         logger.error({ error: err instanceof Error ? err.message : String(err) }, 'desempenho: cannot send the closing to finance');
         return reply.code(502).send({ error: 'send_failed' });

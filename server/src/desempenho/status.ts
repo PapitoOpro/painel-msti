@@ -1,4 +1,5 @@
-export type Situation = 'atingida' | 'quase' | 'atencao' | 'abaixo';
+export const SITUATIONS = ['atingida', 'quase', 'atencao', 'abaixo'] as const;
+export type Situation = (typeof SITUATIONS)[number];
 
 /** Below this many cases in the month a percentage says little: the screen shows "poucos casos ainda". */
 export const MIN_CASES = 5;
