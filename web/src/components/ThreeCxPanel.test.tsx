@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatDuration, ThreeCxPanel } from './ThreeCxPanel';
 import type { ThreeCxData } from '../types';
@@ -24,6 +24,7 @@ const base: ThreeCxData = {
     { agents: ['Beto'], seconds: 1200 },
     { agents: ['Ana'], seconds: 300 },
   ],
+  abandonedToday: null,
 };
 
 describe('formatDuration', () => {
@@ -92,5 +93,51 @@ describe('ThreeCxPanel', () => {
     render(<ThreeCxPanel data={{ ...base, answeredToday: null, answeredByAgent: [] }} />);
     expect(screen.getByText('Atendidas hoje').previousSibling?.textContent).toBe('—');
     expect(screen.queryByText(/Atendidas por agente/i)).toBeNull();
+  });
+});
+
+describe('ThreeCxPanel abandoned list', () => {
+  const abandonedToday: ThreeCxData['abandonedToday'] = [
+    { at: '2026-12-11T13:40:00Z', phone: '11900000003', contact: null, outcome: 'semRetorno', agent: null, outcomeAt: null },
+    { at: '2026-12-11T12:14:00Z', phone: '11900000001', contact: 'Kamada San', outcome: 'retornada', agent: 'Victor', outcomeAt: '2026-12-11T12:31:00Z' },
+  ];
+
+  it('missed_is_not_clickable_when_call_log_unavailable', () => {
+    render(<ThreeCxPanel data={base} />);
+    expect(screen.queryByRole('button', { name: /Perdidas hoje/ })).toBeNull();
+  });
+
+  it('clicking_missed_lists_abandoned_with_outcome', () => {
+    render(<ThreeCxPanel data={{ ...base, abandonedToday }} />);
+    expect(screen.queryByText('Sem retorno')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Perdidas hoje/ }));
+    expect(screen.getByText('Retornada por Victor às 09:31')).toBeTruthy();
+    expect(screen.getByText('Sem retorno')).toBeTruthy();
+    expect(screen.getByText(/Kamada San/)).toBeTruthy();
+    expect(screen.getByText(/11900000003/)).toBeTruthy();
+    expect(screen.getByText('10:40')).toBeTruthy();
+  });
+
+  it('shows_other_outcome_texts', () => {
+    render(
+      <ThreeCxPanel
+        data={{
+          ...base,
+          abandonedToday: [
+            { at: '2026-12-11T13:00:00Z', phone: '1', contact: null, outcome: 'clienteLigou', agent: 'Thiago', outcomeAt: '2026-12-11T13:05:00Z' },
+            { at: '2026-12-11T12:00:00Z', phone: '2', contact: null, outcome: 'tentou', agent: 'Rildo', outcomeAt: '2026-12-11T12:10:00Z' },
+          ],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Perdidas hoje/ }));
+    expect(screen.getByText('Cliente ligou de novo · Thiago 10:05')).toBeTruthy();
+    expect(screen.getByText('Tentou retornar (Rildo às 09:10)')).toBeTruthy();
+  });
+
+  it('shows_empty_message_when_no_abandoned', () => {
+    render(<ThreeCxPanel data={{ ...base, abandonedToday: [] }} />);
+    fireEvent.click(screen.getByRole('button', { name: /Perdidas hoje/ }));
+    expect(screen.getByText('Nenhuma abandonada hoje.')).toBeTruthy();
   });
 });

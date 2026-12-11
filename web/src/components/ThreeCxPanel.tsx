@@ -1,4 +1,5 @@
-import type { ThreeCxData } from '../types';
+import { useState } from 'react';
+import type { ThreeCxAbandoned, ThreeCxData } from '../types';
 import { Stat } from './Stat';
 
 export function formatDuration(seconds: number): string {
@@ -8,17 +9,71 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}`;
 }
 
+const hhmm = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+function outcomeText(a: ThreeCxAbandoned): string {
+  const when = a.outcomeAt ? hhmm(a.outcomeAt) : '';
+  switch (a.outcome) {
+    case 'retornada':
+      return `Retornada por ${a.agent} às ${when}`;
+    case 'clienteLigou':
+      return `Cliente ligou de novo · ${a.agent} ${when}`;
+    case 'tentou':
+      return `Tentou retornar (${a.agent} às ${when})`;
+    default:
+      return 'Sem retorno';
+  }
+}
+
+const OUTCOME_TAG: Record<ThreeCxAbandoned['outcome'], string> = {
+  retornada: 'tag--ok',
+  clienteLigou: 'tag--ok',
+  tentou: 'tag--warn',
+  semRetorno: 'tag--bad',
+};
+
+function AbandonedList({ items }: { items: ThreeCxAbandoned[] }) {
+  return (
+    <>
+      <h3>Abandonadas hoje</h3>
+      {items.length === 0 ? (
+        <p className="muted">Nenhuma abandonada hoje.</p>
+      ) : (
+        <ul className="list abandoned">
+          {items.map((a) => (
+            <li key={`${a.at}-${a.phone}`}>
+              <span>
+                <b>{hhmm(a.at)}</b> <span className="abandoned__who">{a.contact ? `${a.contact} · ${a.phone}` : a.phone}</span>
+              </span>
+              <span className={`tag ${OUTCOME_TAG[a.outcome]}`}>{outcomeText(a)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 const dotClass = (status: string): string => (status === 'Disponível' ? 'dot--ok' : status === 'Ausente' ? 'dot--away' : 'dot--other');
 
 export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
+  const [showAbandoned, setShowAbandoned] = useState(false);
+  const abandoned = data.abandonedToday;
   return (
     <>
       <div className="stats stats--4">
         <Stat label="Chamadas ativas" value={data.activeCalls} />
         <Stat label="Atendidas hoje" value={data.answeredToday ?? '—'} />
-        <Stat label="Perdidas hoje" value={data.missedToday ?? '—'} />
+        <Stat
+          label="Perdidas hoje"
+          value={data.missedToday ?? '—'}
+          onClick={abandoned ? () => setShowAbandoned((v) => !v) : undefined}
+          pressed={showAbandoned}
+        />
         <Stat label="Na fila" value={data.queueWaiting} />
       </div>
+      {abandoned && showAbandoned && <AbandonedList items={abandoned} />}
 
       <h3>Chamadas em andamento</h3>
       {data.calls.length === 0 ? (

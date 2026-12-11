@@ -96,6 +96,9 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 .tag { border-radius: 999px; padding: 1px 10px; font-size: 0.85rem; }
 .tag--bad { background: rgba(255, 107, 107, 0.2); color: #ff8f93; }
 .tag--warn { background: rgba(255, 184, 77, 0.2); color: #ffb84d; }
+.tag--ok { background: rgba(75, 227, 160, 0.16); color: #4be3a0; }
+.abandoned li { align-items: center; gap: 12px; }
+.abandoned__who { color: var(--muted); }
 .first { margin-top: 0; }
 
 /* Logo sits on a light tile so the brand colors read on both themes */
@@ -216,6 +219,7 @@ h3 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.08em; text-transfo
 /* Tags readable on the light theme (the dark-theme tints are too pale on white). */
 :root[data-theme='light'] .tag--bad { background: rgba(165, 29, 45, 0.12); color: #a51d2d; }
 :root[data-theme='light'] .tag--warn { background: rgba(180, 83, 9, 0.14); color: #8a3c06; }
+:root[data-theme='light'] .tag--ok { background: rgba(21, 128, 61, 0.12); color: #166534; }
 .card { min-width: 0; overflow-x: auto; }
 
 /* ---------- Página inicial da área técnica ---------- */
