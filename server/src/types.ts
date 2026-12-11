@@ -112,6 +112,22 @@ export interface ThreeCxAnswered {
   talkSec: number;
 }
 
+export type AbandonedOutcome = 'retornada' | 'clienteLigou' | 'tentou' | 'semRetorno';
+
+export interface ThreeCxAbandoned {
+  /** ISO time the abandoned call started. */
+  at: string;
+  /** Caller number as 3CX gives it (SourceCallerId). */
+  phone: string;
+  /** Contact name from the 3CX phonebook; null when unknown. */
+  contact: string | null;
+  outcome: AbandonedOutcome;
+  /** Agent behind the outcome, without "(ramal)"; null for semRetorno. */
+  agent: string | null;
+  /** ISO time of that outcome call; null for semRetorno. */
+  outcomeAt: string | null;
+}
+
 export interface ThreeCxData {
   activeCalls: number;
   missedToday: number | null;
