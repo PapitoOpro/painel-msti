@@ -4,7 +4,7 @@ import type { WebTicket } from '../collectors/bomcontroleWeb.js';
 import { logger } from '../logger.js';
 import { countBacklog } from './backlog.js';
 import { buildFechamentoMail } from './fechamento.js';
-import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus } from './coordStore.js';
+import { DELIVERY_IDS, DELIVERY_STATUSES, type CoordStore, type DeliveryId, type DeliveryStatus, type TeamMetas } from './coordStore.js';
 import { evaluatePrazo, isProject, spMonth, type PrazoResult, type PrazoRules, type ToFinish } from './prazo.js';
 import { parsePrazoCsv, type PrazoTicket } from './prazoCsv.js';
 import type { PrazoStore } from './prazoStore.js';
@@ -310,11 +310,14 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       }
       try {
         const at = now();
-        const { variavel, media } = teamEstimates(deps.loadMailboxes(), at);
+        const { variavel, media, people } = teamEstimates(deps.loadMailboxes(), at);
         // The last value recorded is the month's final one: a source outage must not erase it.
         if (media !== null) {
           const pessoas = Object.fromEntries(Object.entries(variavel).map(([name, e]) => [name, e?.percent ?? null]));
-          deps.coord.recordTeam(spMonth(at), media, pessoas, at);
+          const metas: TeamMetas = Object.fromEntries(
+            people.map((v) => [v.person, Object.fromEntries(v.metrics.map((m) => [m.id, { value: m.value, situation: m.situation, fewCases: m.fewCases }]))]),
+          );
+          deps.coord.recordTeam(spMonth(at), media, pessoas, at, metas);
         }
       } catch (err) {
         warn('desempenho: cannot record the team average', err);

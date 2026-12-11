@@ -58,6 +58,30 @@ describe('CoordStore', () => {
     expect(s.month('2026-12').equipe?.at).toBe(sp('2026-12-06T10:00:00').toISOString());
   });
 
+  it('records_and_reloads_metas', () => {
+    const f = file();
+    const metas = { a: { prazo: { value: 91, situation: 'atingida' as const, fewCases: false }, respondidas: { value: null, situation: null, fewCases: true } } };
+    new CoordStore(f).recordTeam('2026-12', 70, { a: 70 }, sp('2026-12-06T10:00:00'), metas);
+    expect(new CoordStore(f).month('2026-12').equipe?.metas).toEqual(metas);
+  });
+
+  it('loads_month_saved_without_metas', () => {
+    const f = file();
+    writeFileSync(f, JSON.stringify({ meses: { '2026-11': { equipe: { media: 80, pessoas: { a: 80 }, at: '2026-11-30T23:00:00.000Z' } } } }));
+    const e = new CoordStore(f).month('2026-11').equipe!;
+    expect(e.media).toBe(80);
+    expect(e.metas).toBeUndefined();
+  });
+
+  it('saves_when_only_metas_change', () => {
+    const f = file();
+    const s = new CoordStore(f);
+    const snap = (value: number) => ({ a: { prazo: { value, situation: 'atingida' as const, fewCases: false } } });
+    s.recordTeam('2026-12', 60, { a: 60 }, sp('2026-12-05T10:00:00'), snap(90));
+    s.recordTeam('2026-12', 60, { a: 60 }, sp('2026-12-06T10:00:00'), snap(95));
+    expect(new CoordStore(f).month('2026-12').equipe?.metas?.a?.prazo?.value).toBe(95);
+  });
+
   it('month_returns_a_copy', () => {
     const s = new CoordStore(file());
     s.recordTeam('2026-12', 60, { a: 60 }, sp('2026-12-05T10:00:00'));

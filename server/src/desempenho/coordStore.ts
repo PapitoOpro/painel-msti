@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { logger } from '../logger.js';
+import type { MetricId } from './service.js';
+import type { Situation } from './status.js';
 
 export type DeliveryId = 'relatorio' | 'treinamentos' | 'implantacao' | 'backlog';
 export const DELIVERY_STATUSES = ['cumprida', 'nao_cumprida', 'pendente'] as const;
@@ -13,8 +15,17 @@ export interface Delivery {
   by: string | null;
   at: string | null;
 }
+export interface MetaSnapshot {
+  value: number | null;
+  situation: Situation | null;
+  fewCases: boolean;
+}
+/** Person → metric id → snapshot. */
+export type TeamMetas = Record<string, Partial<Record<MetricId, MetaSnapshot>>>;
+
 export interface CoordMonth {
-  equipe: { media: number | null; pessoas: Record<string, number | null>; at: string } | null;
+  /** `metas` is missing in months recorded before the per-goal detail existed. */
+  equipe: { media: number | null; pessoas: Record<string, number | null>; at: string; metas?: TeamMetas } | null;
   backlog: { count: number; at: string } | null;
   entregas: Record<DeliveryId, Delivery>;
   /** Last time the month's closing went to finance (by = sender's e-mail). */
@@ -32,8 +43,21 @@ const deliverySchema = z.object({
   by: z.string().nullable(),
   at: z.string().nullable(),
 });
+const metaSchema = z.object({
+  value: z.number().nullable(),
+  situation: z.enum(['atingida', 'quase', 'atencao', 'abaixo']).nullable(),
+  fewCases: z.boolean(),
+});
 const monthSchema = z.object({
-  equipe: z.object({ media: z.number().nullable(), pessoas: z.record(z.string(), z.number().nullable()), at: z.string() }).nullable().default(null),
+  equipe: z
+    .object({
+      media: z.number().nullable(),
+      pessoas: z.record(z.string(), z.number().nullable()),
+      at: z.string(),
+      metas: z.record(z.string(), z.record(z.string(), metaSchema)).optional(),
+    })
+    .nullable()
+    .default(null),
   backlog: z.object({ count: z.number(), at: z.string() }).nullable().default(null),
   entregas: z.record(z.string(), deliverySchema).default({}),
   envio: z.object({ by: z.string(), at: z.string() }).nullable().default(null),
@@ -57,11 +81,11 @@ export class CoordStore {
     this.state = this.load();
   }
 
-  recordTeam(month: string, media: number | null, pessoas: Record<string, number | null>, at: Date): void {
+  recordTeam(month: string, media: number | null, pessoas: Record<string, number | null>, at: Date, metas?: TeamMetas): void {
     const m = this.ensure(month);
     const prev = m.equipe;
-    const changed = !prev || prev.media !== media || !sameMap(prev.pessoas, pessoas);
-    m.equipe = { media, pessoas: { ...pessoas }, at: at.toISOString() };
+    const changed = !prev || prev.media !== media || !sameMap(prev.pessoas, pessoas) || JSON.stringify(prev.metas) !== JSON.stringify(metas);
+    m.equipe = { media, pessoas: { ...pessoas }, at: at.toISOString(), ...(metas ? { metas: structuredClone(metas) } : {}) };
     if (changed) this.save();
   }
 
@@ -104,7 +128,7 @@ export class CoordStore {
     const entregas = {} as Record<DeliveryId, Delivery>;
     for (const id of DELIVERY_IDS) entregas[id] = { status: 'pendente', obs: '', by: null, at: null, ...m.entregas[id] };
     return {
-      equipe: m.equipe && { ...m.equipe, pessoas: { ...m.equipe.pessoas } },
+      equipe: m.equipe && { ...m.equipe, pessoas: { ...m.equipe.pessoas }, ...(m.equipe.metas ? { metas: structuredClone(m.equipe.metas) } : {}) },
       backlog: m.backlog && { ...m.backlog },
       entregas,
       envio: m.envio && { ...m.envio },

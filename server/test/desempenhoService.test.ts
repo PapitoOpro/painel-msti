@@ -268,6 +268,10 @@ describe('desempenho service', () => {
     expect(equipe.media).toBe(team.mediaVariavel);
     expect(equipe.pessoas).toEqual({ 'Gabriela Rocha': team.variavel['Gabriela Rocha']!.percent, Victor: team.variavel['Victor']!.percent });
     expect(equipe.at).toBe(NOW.toISOString());
+    const victor = svc.teamView('rafael@mstiautomacao.com.br')!.people.find((p) => p.person === 'Victor')!;
+    for (const m of victor.metrics) {
+      expect(equipe.metas?.['Victor']?.[m.id]).toEqual({ value: m.value, situation: m.situation, fewCases: m.fewCases });
+    }
   });
 
   it('team_average_is_null_when_wootdesk_is_down', async () => {
