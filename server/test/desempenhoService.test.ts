@@ -541,8 +541,33 @@ describe('desempenho service', () => {
       expect(svc.previewFechamento('carla@mstiautomacao.com.br')).toBe('forbidden');
       coord.mark('2026-11', 'relatorio', 'pendente', '', MARCOS, NOW);
       expect(svc.previewFechamento(MARCOS)).toBe('entregas_pendentes');
-      const b = service({ fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      const b = service({ now: () => JAN, fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      markAll(b.coord, '2026-12');
       expect(b.svc.previewFechamento(MARCOS)).toBe('sem_equipe');
+    });
+
+    const JAN = new Date('2027-01-05T10:00:00-03:00');
+    const markAll = (coord: ReturnType<typeof service>['coord'], month: string): void => {
+      for (const id of ['relatorio', 'treinamentos', 'implantacao', 'backlog'] as const) coord.mark(month, id, id === 'backlog' ? 'nao_cumprida' : 'cumprida', '', MARCOS, NOW);
+    };
+
+    it('month_before_team_records_sends_without_team', async () => {
+      const sent: FechamentoMessage[] = [];
+      const s = service({ fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async (m) => void sent.push(m) } });
+      markAll(s.coord, '2026-11');
+      expect(s.svc.coordView(MARCOS, '2026-11')!.envioSemEquipe).toBe(true);
+      expect(await sendVia(s.svc, MARCOS)).toBe('ok');
+      expect(sent[0]!.text).toContain('não foram guardados pelo painel');
+      expect(sent[0]!.text).toContain('Total da coordenação: só as entregas, 37,5%; falta a fatia da equipe');
+      expect(s.coord.month('2026-11').envio).toEqual({ by: MARCOS, at: NOW.toISOString() });
+    });
+
+    it('month_after_team_records_still_needs_team', () => {
+      const s = service({ now: () => JAN, fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      markAll(s.coord, '2026-12');
+      expect(s.svc.coordView(MARCOS, '2026-12')!.envioSemEquipe).toBe(false);
+      expect(s.svc.previewFechamento(MARCOS)).toBe('sem_equipe');
+      expect(ready().svc.coordView(MARCOS, '2026-11')!.envioSemEquipe).toBe(false);
     });
 
     it('no_cc_when_finance_sends_it', async () => {
@@ -564,7 +589,8 @@ describe('desempenho service', () => {
       const a = ready();
       a.coord.mark('2026-11', 'backlog', 'pendente', '', MARCOS, NOW);
       expect(await sendVia(a.svc, MARCOS)).toBe('entregas_pendentes');
-      const b = service({ fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      const b = service({ now: () => JAN, fechamento: { to: 'financeiro@mstiautomacao.com.br', send: async () => undefined } });
+      markAll(b.coord, '2026-12');
       expect(await sendVia(b.svc, MARCOS)).toBe('sem_equipe');
       expect(a.sent).toHaveLength(0);
     });

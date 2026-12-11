@@ -87,6 +87,7 @@ const SEND_ERROR: Record<string, string> = {
   previa_desatualizada: 'O fechamento mudou desde a prévia. Abra a prévia de novo.',
 };
 const SEND_FAILED = 'Não foi possível enviar. Tente de novo.';
+const SEM_EQUIPE_NOTE = 'O painel não guardou os números da equipe neste mês: o e-mail vai só com as entregas da coordenação.';
 const when = (iso: string): string =>
   new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -110,7 +111,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
   const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const pendentes = view.entregas.filter((d) => d.status === 'pendente').length;
   const blocked =
-    view.equipe.media === null
+    view.equipe.media === null && !view.envioSemEquipe
       ? SEND_ERROR.sem_equipe
       : pendentes > 0
         ? `Marque ${pendentes === 1 ? 'a entrega pendente' : `as ${pendentes} entregas pendentes`} antes de enviar.`
@@ -165,6 +166,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
           Enviado por {view.envio.by} em {when(view.envio.at)}.
         </p>
       )}
+      {view.envioSemEquipe && <p className="coord__meta">{SEM_EQUIPE_NOTE}</p>}
       {blocked && <p className="coord__meta">{blocked}</p>}
       {preview ? (
         <div className="coord__preview">

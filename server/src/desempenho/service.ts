@@ -77,6 +77,8 @@ export interface CoordView {
   canSend: boolean;
   /** Last closing sent to finance for this month (by = sender's name). */
   envio: { by: string; at: string } | null;
+  /** No team average and the month predates TEAM_RECORDED_SINCE: the closing goes with the deliveries only. */
+  envioSemEquipe: boolean;
 }
 
 export interface FechamentoMessage {
@@ -87,6 +89,9 @@ export interface FechamentoMessage {
   text: string;
   html: string;
 }
+
+/** First month the panel recorded the support team; closed months before it may go to finance without the team. */
+export const TEAM_RECORDED_SINCE = '2026-12';
 
 export type SendResult = 'ok' | 'forbidden' | 'sem_equipe' | 'entregas_pendentes' | 'previa_desatualizada';
 
@@ -306,7 +311,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
     if (!fechamento || !roles?.partner || roles.coordinator) return 'forbidden';
     const month = previousMonth(spMonth(now()));
     const view = service.coordView(email, month)!;
-    if (view.equipe.media === null || view.estimativa === null) return 'sem_equipe';
+    if (view.equipe.media === null && !view.envioSemEquipe) return 'sem_equipe';
     if (view.entregas.some((e) => e.status === 'pendente')) return 'entregas_pendentes';
     const { mailboxes } = roles;
     const by = email.toLowerCase();
@@ -321,7 +326,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
       pessoas,
       media: view.equipe.media,
       coordenador: mailboxes.find((m) => m.coordenador)?.name ?? null,
-      fatiaEquipe: round1(view.estimativa - entregasPct),
+      fatiaEquipe: view.estimativa === null ? null : round1(view.estimativa - entregasPct),
       entregas: view.entregas.map(({ id, status, obs }) => ({ id, status, obs })),
       entregasPct,
       totalCoord: view.estimativa,
@@ -469,6 +474,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         canMark,
         canSend: canMark && deps.fechamento !== undefined && shown === months[1],
         envio: stored.envio && { by: nameOf(stored.envio.by), at: stored.envio.at },
+        envioSemEquipe: equipe.media === null && shown < TEAM_RECORDED_SINCE,
       };
     },
 

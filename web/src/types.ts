@@ -246,6 +246,8 @@ export interface CoordView {
   /** Partner on the closed (previous) month: may send the closing to finance. */
   canSend: boolean;
   envio: { by: string; at: string } | null;
+  /** Month predates the panel recording the team: the closing goes with the deliveries only. */
+  envioSemEquipe: boolean;
 }
 
 /** /api/cadastro: one person of the team registry (the mailbox password never comes back). */

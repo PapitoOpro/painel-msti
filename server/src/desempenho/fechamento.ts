@@ -7,12 +7,13 @@ export interface FechamentoData {
   month: string;
   /** Support members' estimated variable (%), null when a source was missing. */
   pessoas: { name: string; percent: number | null }[];
-  media: number;
+  /** Null when the month predates the panel recording the team: the e-mail goes with the coordination deliveries only. */
+  media: number | null;
   coordenador: string | null;
-  fatiaEquipe: number;
+  fatiaEquipe: number | null;
   entregas: { id: DeliveryId; status: DeliveryStatus; obs: string }[];
   entregasPct: number;
-  totalCoord: number;
+  totalCoord: number | null;
   sentBy: string;
   sentAt: Date;
   /** Per-goal detail of the month; null when the month was recorded before it existed. */
@@ -43,6 +44,7 @@ const GOALS: { id: MetricId; label: string }[] = [
 ];
 const SITUATION: Record<Situation, string> = { atingida: '✔', quase: 'quase lá', atencao: 'atenção', abaixo: 'abaixo' };
 const NO_DETAIL = 'O detalhe por meta não foi guardado para este mês.';
+const NO_TEAM = 'Os números da equipe de suporte deste mês não foram guardados pelo painel e não vão neste e-mail.';
 
 const pct = (n: number | null): string => (n === null ? 'sem dados' : `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -66,7 +68,12 @@ export function buildFechamentoMail(d: FechamentoData): FechamentoMail {
   const foot = `Enviado pelo Painel MSTI por ${d.sentBy} em ${quando}. Porcentagens estimadas pelo painel; os valores a pagar são calculados pelo financeiro.`;
 
   const metas = d.metas;
-  const teamText = metas
+  const media = d.media;
+  const fatia = d.fatiaEquipe === null ? 'não guardada' : pct(d.fatiaEquipe);
+  const total = d.totalCoord === null ? `só as entregas, ${pct(d.entregasPct)}; falta a fatia da equipe` : pct(d.totalCoord);
+  const teamText = media === null
+    ? ['Equipe de suporte', NO_TEAM]
+    : metas
     ? [
         'Equipe de suporte por meta',
         ...d.pessoas.map(
@@ -74,19 +81,19 @@ export function buildFechamentoMail(d: FechamentoData): FechamentoMail {
         ),
       ]
     : ['Equipe de suporte (% do variável de cada um)', ...d.pessoas.map((p) => `- ${p.name}: ${pct(p.percent)}`)];
+  const teamTail = media === null ? [] : [`Média da equipe: ${pct(media)}`, ...(metas ? [] : [NO_DETAIL])];
 
   const text = [
     `Fechamento do variável · ${mes}`,
     '',
     ...teamText,
-    `Média da equipe: ${pct(d.media)}`,
-    ...(metas ? [] : [NO_DETAIL]),
+    ...teamTail,
     '',
     coordTitle,
-    `- Fatia da equipe (vale 50%, metade da média): ${pct(d.fatiaEquipe)}`,
+    `- Fatia da equipe (vale 50%, metade da média): ${fatia}`,
     ...d.entregas.flatMap((e) => [`- ${DELIVERY[e.id]} (12,5%): ${STATUS[e.status]}`, ...(e.obs ? [`  Obs.: ${e.obs}`] : [])]),
     `- Entregas (vale 50%): ${pct(d.entregasPct)}`,
-    `Total da coordenação: ${pct(d.totalCoord)}`,
+    `Total da coordenação: ${total}`,
     '',
     foot,
   ].join('\n');
@@ -97,7 +104,9 @@ export function buildFechamentoMail(d: FechamentoData): FechamentoMail {
     `<tr${bold ? ' style="font-weight:bold"' : ''}><td ${td}>${label}</td><td ${tdR}>${value}</td></tr>`;
   const table = (rows: string[]): string => `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${rows.join('')}</table>`;
   const th = 'style="padding:4px 12px;border-bottom:2px solid #999;text-align:left"';
-  const teamHtml = metas
+  const teamHtml = media === null
+    ? [`<h3 style="margin:16px 0 6px">Equipe de suporte</h3>`, `<p style="color:#666;font-size:12px">${NO_TEAM}</p>`]
+    : metas
     ? [
         `<h3 style="margin:16px 0 6px">Equipe de suporte por meta</h3>`,
         table([
@@ -105,12 +114,12 @@ export function buildFechamentoMail(d: FechamentoData): FechamentoMail {
           ...d.pessoas.map(
             (p) => `<tr><td ${td}>${esc(p.name)}</td>${GOALS.map((g) => `<td ${td}>${cell(metas[p.name]?.[g.id])}</td>`).join('')}<td ${tdR}>${pct(p.percent)}</td></tr>`,
           ),
-          `<tr style="font-weight:bold"><td ${td}>Média da equipe</td>${GOALS.map(() => `<td ${td}></td>`).join('')}<td ${tdR}>${pct(d.media)}</td></tr>`,
+          `<tr style="font-weight:bold"><td ${td}>Média da equipe</td>${GOALS.map(() => `<td ${td}></td>`).join('')}<td ${tdR}>${pct(media)}</td></tr>`,
         ]),
       ]
     : [
         `<h3 style="margin:16px 0 6px">Equipe de suporte</h3>`,
-        table([...d.pessoas.map((p) => row(esc(p.name), pct(p.percent))), row('Média da equipe', pct(d.media), true)]),
+        table([...d.pessoas.map((p) => row(esc(p.name), pct(p.percent))), row('Média da equipe', pct(media), true)]),
         `<p style="color:#666;font-size:12px">${NO_DETAIL}</p>`,
       ];
   const html = [
@@ -119,12 +128,12 @@ export function buildFechamentoMail(d: FechamentoData): FechamentoMail {
     ...teamHtml,
     `<h3 style="margin:16px 0 6px">${esc(coordTitle)}</h3>`,
     table([
-      row('Fatia da equipe (vale 50%, metade da média)', pct(d.fatiaEquipe)),
+      row('Fatia da equipe (vale 50%, metade da média)', fatia),
       ...d.entregas.map((e) =>
         row(`${DELIVERY[e.id]} (12,5%)${e.obs ? `<br><small style="color:#666">${esc(e.obs)}</small>` : ''}`, STATUS[e.status]),
       ),
       row('Entregas (vale 50%)', pct(d.entregasPct)),
-      row('Total da coordenação', pct(d.totalCoord), true),
+      row('Total da coordenação', total, true),
     ]),
     `<p style="color:#666;font-size:12px;margin-top:16px">${esc(foot)}</p>`,
     `</div>`,

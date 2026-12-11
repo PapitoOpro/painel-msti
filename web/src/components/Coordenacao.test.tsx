@@ -19,6 +19,7 @@ const view = (over: Partial<CoordView> = {}): CoordView => ({
   canMark: false,
   canSend: false,
   envio: null,
+  envioSemEquipe: false,
   ...over,
 });
 
@@ -185,6 +186,23 @@ describe('Coordenacao', () => {
       const btn = await screen.findByRole('button', { name: 'Enviar ao financeiro' });
       expect((btn as HTMLButtonElement).disabled).toBe(true);
       expect(screen.getByText('Marque as 2 entregas pendentes antes de enviar.')).toBeTruthy();
+    });
+
+    it('blocked_without_team_average', async () => {
+      reply(() => Response.json(fechado({ equipe: { media: null, at: null }, estimativa: null })));
+      render(<Coordenacao navigate={go} />);
+      const btn = await screen.findByRole('button', { name: 'Enviar ao financeiro' });
+      expect((btn as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getAllByText('Sem a média da equipe guardada para este mês.').length).toBeGreaterThan(0);
+    });
+
+    it('month_before_team_records_can_send_without_team', async () => {
+      reply(() => Response.json(fechado({ equipe: { media: null, at: null }, estimativa: null, envioSemEquipe: true })));
+      render(<Coordenacao navigate={go} />);
+      const btn = await screen.findByRole('button', { name: 'Enviar ao financeiro' });
+      expect((btn as HTMLButtonElement).disabled).toBe(false);
+      expect(screen.getByText('O painel não guardou os números da equipe neste mês: o e-mail vai só com as entregas da coordenação.')).toBeTruthy();
+      expect(screen.queryByText('Sem a média da equipe guardada para este mês.')).toBeNull();
     });
 
     const PREVIEW = '/api/desempenho/coordenacao/fechamento/preview';

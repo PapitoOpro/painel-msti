@@ -61,6 +61,20 @@ describe('buildFechamentoMail', () => {
     expect(html).not.toContain('No prazo');
   });
 
+  it('without_team_sends_only_coordination', () => {
+    const { text, html } = buildFechamentoMail({ ...base, pessoas: [], media: null, metas: null, fatiaEquipe: null, entregasPct: 50, totalCoord: null });
+    const note = 'Os números da equipe de suporte deste mês não foram guardados pelo painel e não vão neste e-mail.';
+    expect(text).toContain(note);
+    expect(html).toContain(note);
+    expect(text).not.toContain('Média da equipe');
+    expect(html).not.toContain('Média da equipe');
+    expect(text).not.toContain('O detalhe por meta');
+    expect(text).toContain('- Fatia da equipe (vale 50%, metade da média): não guardada');
+    expect(text).toContain('- Entregas (vale 50%): 50%');
+    expect(text).toContain('Total da coordenação: só as entregas, 50%; falta a fatia da equipe');
+    expect(html).toContain('só as entregas, 50%; falta a fatia da equipe');
+  });
+
   it('escapes_names_in_table', () => {
     const { html } = buildFechamentoMail({ ...base, pessoas: [{ name: '<b>X', percent: 50 }], metas: { '<b>X': {} } });
     expect(html).toContain('&#60;b&#62;X');
