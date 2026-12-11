@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
-import type { Collector, ThreeCxAnswered, ThreeCxData } from '../types.js';
+import type { Collector, ThreeCxAbandoned, ThreeCxAnswered, ThreeCxData } from '../types.js';
+import { callLogRowSchema, classifyAbandoned } from './threecxAbandoned.js';
 
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
@@ -44,6 +45,9 @@ const usersSchema = z.object({
 // Caller/Callee are only used here to find the agent's extension; they are never returned.
 const ACTIVE_CALLS = '/xapi/v1/ActiveCalls?$select=Id,Status,Caller,Callee,EstablishedAt,ServerNow';
 const USERS = '/xapi/v1/Users?$select=Number,DisplayName,IsRegistered,CurrentProfileName,QueueStatus,Enabled';
+const callLogSchema = z.object({ value: z.array(callLogRowSchema) });
+const CALL_LOG_PAGE = 1000;
+const CALL_LOG_MAX_PAGES = 10;
 const SP_OFFSET_MS = 3 * 3_600_000; // America/Sao_Paulo, no DST
 const iso = (ms: number): string => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -159,6 +163,28 @@ export function createThreeCxCollector(
     }
   }
 
+  /** Today's abandoned calls in the counted queues with their callback outcome. null when the call log is unavailable. */
+  async function abandonedToday(counted: Set<string>, ignored: Set<string>): Promise<ThreeCxAbandoned[] | null> {
+    const to = now();
+    const base =
+      `/xapi/v1/ReportCallLogData/Pbx.GetCallLogData(periodFrom=${iso(startOfTodaySaoPaulo(to))},periodTo=${iso(to)},` +
+      `sourceType=0,sourceFilter='',destinationType=0,destinationFilter='',callsType=0,callTimeFilterType=0,` +
+      `callTimeFilterFrom='0:00:00',callTimeFilterTo='0:00:00',hidePcalls=true)`;
+    try {
+      const rows: z.infer<typeof callLogRowSchema>[] = [];
+      for (let page = 0; page < CALL_LOG_MAX_PAGES; page++) {
+        const { value } = await get(`${base}?$top=${CALL_LOG_PAGE}&$skip=${page * CALL_LOG_PAGE}`, callLogSchema);
+        rows.push(...value);
+        if (value.length < CALL_LOG_PAGE) break;
+      }
+      return classifyAbandoned(rows, counted, ignored);
+    } catch (err) {
+      // the message never carries phone numbers: only the http status and the path without query
+      logger.warn({ source: 'threecx', error: err instanceof Error ? err.message : String(err) }, 'call log unavailable');
+      return null;
+    }
+  }
+
   return {
     id: 'threecx',
     async collect(): Promise<ThreeCxData> {
@@ -209,7 +235,9 @@ export function createThreeCxCollector(
         }))
         .sort((a, b) => Number(b.inCall) - Number(a.inCall) || rank(a.status) - rank(b.status) || a.name.localeCompare(b.name));
 
+      // sequential on purpose: 3CX keeps one token per client, parallel 401 retries would revoke each other's token
       const report = await queueReport(counted, ignored);
+      const abandoned = await abandonedToday(counted, ignored);
       return {
         activeCalls: calls.length,
         missedToday: report?.missed ?? null,
@@ -220,6 +248,7 @@ export function createThreeCxCollector(
         disconnected: enabled.filter((u) => !u.IsRegistered && !inCall.has(u.Number)).length,
         agents,
         calls,
+        abandonedToday: abandoned,
       };
     },
   };

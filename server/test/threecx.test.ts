@@ -8,7 +8,7 @@ const cfg = { threecx: { url: 'https://p.test:5001', clientId: 'painel', clientS
 const json = (b: unknown, status = 200): Response =>
   new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
 
-function setup(opts: { apiStatuses?: number[]; report?: Response } = {}) {
+function setup(opts: { apiStatuses?: number[]; report?: Response; callLog?: (url: string) => Response } = {}) {
   const urls: string[] = [];
   let tokens = 0;
   const statuses = [...(opts.apiStatuses ?? [])];
@@ -19,6 +19,7 @@ function setup(opts: { apiStatuses?: number[]; report?: Response } = {}) {
     const forced = statuses.shift();
     if (forced && forced !== 200) return json({}, forced);
     if (url.includes('ReportQueuePerformanceOverview')) return opts.report ?? json(fx('queueperf'));
+    if (url.includes('ReportCallLogData')) return opts.callLog ? opts.callLog(url) : json(fx('calllog'));
     if (url.includes('/ActiveCalls')) return json(fx('activecalls'));
     if (url.includes('/Queues')) return json(fx('queues'));
     if (url.includes('/Users')) return json(fx('users'));
@@ -50,7 +51,31 @@ describe('threecx collector', () => {
         { agents: ['Beto'], seconds: 1200 },
         { agents: ['Ana'], seconds: 300 },
       ],
+      abandonedToday: [
+        { at: '2026-12-11T12:30:00.25Z', phone: '11900000003', contact: null, outcome: 'semRetorno', agent: null, outcomeAt: null },
+        { at: '2026-12-11T12:10:00Z', phone: '11900000001', contact: 'Restaurante Teste', outcome: 'retornada', agent: 'Agente 101', outcomeAt: '2026-12-11T13:00:00.5Z' },
+      ],
     });
+  });
+
+  it('requests_today_call_log_with_pagination', async () => {
+    const page = (n: number) => ({ value: Array.from({ length: n }, (_, i) => ({ MainCallHistoryId: `x${i}`, StartTime: '2026-12-11T12:00:00Z', Direction: 'Internal', CallType: 'Extension', Answered: true })) });
+    const pages: string[] = [];
+    const { fetchFn } = setup({ callLog: (url) => (pages.push(url), json(page(pages.length === 1 ? 1000 : 3))) });
+    const now = Date.parse('2026-12-11T15:00:00Z');
+    const data = await createThreeCxCollector(cfg, fetchFn, () => now).collect();
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toContain('periodFrom=2026-12-11T03:00:00Z');
+    expect(pages[0]).toContain('hidePcalls=true');
+    expect(decodeURIComponent(pages[1])).toContain('$skip=1000');
+    expect(data.abandonedToday).toEqual([]);
+  });
+
+  it('call_log_failure_keeps_card_and_sets_null', async () => {
+    const { fetchFn } = setup({ callLog: () => json({}, 500) });
+    const data = await createThreeCxCollector(cfg, fetchFn).collect();
+    expect(data.abandonedToday).toBeNull();
+    expect(data.missedToday).toBe(5);
   });
 
   it('requests_token_once_and_reuses_until_expiry', async () => {
@@ -75,7 +100,8 @@ describe('threecx collector', () => {
 
   it('never_outputs_caller_or_callee_numbers', async () => {
     const { fetchFn } = setup();
-    const out = JSON.stringify(await createThreeCxCollector(cfg, fetchFn).collect());
+    const { abandonedToday: _phonesOnPurpose, ...rest } = await createThreeCxCollector(cfg, fetchFn).collect();
+    const out = JSON.stringify(rest);
     expect(out).not.toMatch(/Caller|Callee|8000|8003/);
   });
 
@@ -134,7 +160,8 @@ describe('threecx collector', () => {
 
   it('never_outputs_external_phone_numbers_or_raw_party_strings', async () => {
     const { fetchFn } = setup();
-    const out = JSON.stringify(await createThreeCxCollector(cfg, fetchFn).collect());
+    const { abandonedToday: _phonesOnPurpose, ...rest } = await createThreeCxCollector(cfg, fetchFn).collect();
+    const out = JSON.stringify(rest);
     expect(out).not.toMatch(/11999990001|11988880002|11977770003|Caller|Callee/);
   });
 

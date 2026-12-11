@@ -141,6 +141,8 @@ export interface ThreeCxData {
   disconnected: number;
   agents: ThreeCxAgent[];
   calls: ThreeCxCall[];
+  /** Today's abandoned calls in the counted queues, newest first. Carries phone numbers. null when the call log is unavailable. */
+  abandonedToday: ThreeCxAbandoned[] | null;
 }
 
 export interface ChatMessage {

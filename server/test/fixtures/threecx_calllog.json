@@ -1,0 +1,10 @@
+{
+  "value": [
+    { "MainCallHistoryId": "m3", "StartTime": "2026-12-11T13:00:00.5Z", "Direction": "Outbound", "CallType": "External", "Answered": true, "SourceDisplayName": "Agente 101 (101)", "DestinationCallerId": "011900000001" },
+    { "MainCallHistoryId": "m2", "StartTime": "2026-12-11T12:40:00Z", "Direction": "Inbound Queue", "CallType": "Queue", "Answered": true, "SourceCallerId": "11900000002", "DestinationDn": "8000" },
+    { "MainCallHistoryId": "m2", "StartTime": "2026-12-11T12:40:00Z", "Direction": "Inbound", "CallType": "Extension", "Answered": true, "SourceCallerId": "11900000002", "DestinationDisplayName": "Agente 102 (102)" },
+    { "MainCallHistoryId": "m1", "StartTime": "2026-12-11T12:30:00.25Z", "Direction": "Inbound Queue", "CallType": "Queue", "Answered": true, "SourceCallerId": "11900000003", "DestinationDn": "8000" },
+    { "MainCallHistoryId": "m0", "StartTime": "2026-12-11T12:10:00Z", "Direction": "Inbound", "CallType": "Digital Receptionist", "Answered": true, "SourceCallerId": "11900000001", "Reason": "Inbound: Restaurante Teste (11900000001) → Via trunk: 1100000000 (10000)" },
+    { "MainCallHistoryId": "m0", "StartTime": "2026-12-11T12:10:05Z", "Direction": "Inbound Queue", "CallType": "Queue", "Answered": true, "SourceCallerId": "11900000001", "DestinationDn": "8000" }
+  ]
+}

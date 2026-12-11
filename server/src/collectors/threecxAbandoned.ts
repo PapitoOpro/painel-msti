@@ -32,15 +32,16 @@ const CONTACT = /Inbound: (.+?) \((\d+)\)/;
 
 function contactOf(segments: CallLogRow[]): string | null {
   for (const s of segments) {
-    const m = s.Reason?.match(CONTACT);
-    if (m && !/^\d+$/.test(m[1])) return m[1];
+    const name = s.Reason?.match(CONTACT)?.[1];
+    if (name && !/^\d+$/.test(name)) return name;
   }
   return null;
 }
 
 const answeredByExtension = (segments: CallLogRow[]): CallLogRow | undefined => segments.find((s) => s.CallType === 'Extension' && s.Answered);
 const ms = (iso: string): number => Date.parse(iso);
-const earliest = (segments: CallLogRow[]): string => segments.reduce((a, s) => (ms(s.StartTime) < ms(a) ? s.StartTime : a), segments[0].StartTime);
+const earliest = (segments: CallLogRow[]): string =>
+  segments.map((s) => s.StartTime).reduce((a, t) => (ms(t) < ms(a) ? t : a));
 const firstOf = (events: Event[]): Event | undefined => events.reduce<Event | undefined>((a, e) => (!a || ms(e.at) < ms(a.at) ? e : a), undefined);
 
 /** Abandoned calls in the counted queues, newest first, each with what happened after it. */
