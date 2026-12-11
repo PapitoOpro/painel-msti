@@ -462,7 +462,9 @@ describe('desempenho service', () => {
       const sent: FechamentoMessage[] = [];
       const send = opts.send ?? (async (m: FechamentoMessage) => void sent.push(m));
       const s = service({ ...(opts.mailboxes ? { mailboxes: opts.mailboxes } : {}), fechamento: { to: 'Financeiro@mstiautomacao.com.br', send } });
-      s.coord.recordTeam('2026-11', 80, { Victor: 90, 'Gabriela Rocha': 70, Thiago: null }, new Date('2026-11-30T20:00:00-03:00'));
+      s.coord.recordTeam('2026-11', 80, { Victor: 90, 'Gabriela Rocha': 70, Thiago: null }, new Date('2026-11-30T20:00:00-03:00'), {
+        Victor: { prazo: { value: 91, situation: 'atingida', fewCases: false } },
+      });
       const marks = { relatorio: 'cumprida', treinamentos: 'cumprida', implantacao: 'nao_cumprida', backlog: 'cumprida' } as const;
       for (const [id, status] of Object.entries(marks)) s.coord.mark('2026-11', id as never, status, id === 'implantacao' ? 'atrasou <cliente>' : '', MARCOS, new Date('2026-12-02T10:00:00-03:00'));
       return { ...s, sent };
@@ -485,8 +487,9 @@ describe('desempenho service', () => {
       expect(m.subject).toContain('novembro de 2026');
       // 50% of 80 + 3 deliveries x 12.5
       expect(m.text).toContain('Total da coordenação: 77,5%');
-      expect(m.text).toContain('- Victor: 90%');
-      expect(m.text).toContain('- Thiago: sem dados');
+      expect(m.text).toContain('- Victor: no prazo 91% ✔');
+      expect(m.text).toContain('variável 90%');
+      expect(m.text).toMatch(/- Thiago: no prazo sem dados.*variável sem dados/);
       expect(m.text).toContain('Coordenação (Carla)');
       expect(m.html).toContain('atrasou &#60;cliente&#62;');
       expect(m.html).not.toContain('<cliente>');

@@ -447,6 +447,7 @@ export function createDesempenhoService(deps: DesempenhoDeps): DesempenhoService
         totalCoord: view.estimativa,
         sentBy: sender,
         sentAt: at,
+        metas: deps.coord.month(month).equipe?.metas ?? null,
       });
       const to = fechamento.to.toLowerCase();
       await fechamento.send({ to, ...(by !== to ? { cc: by, replyTo: by } : {}), ...mail });
