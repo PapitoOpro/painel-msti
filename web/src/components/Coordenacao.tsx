@@ -2,6 +2,9 @@ import { useState } from 'react';
 import type { CoordView, DeliveryId, DeliveryStatus, DeliveryView } from '../types';
 import { LOAD_FAILED, monthName, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
+import { Bar } from './ui/Bar';
+import { Reveal } from './ui/Reveal';
+import { PageSkeleton } from './ui/Skeleton';
 
 const DELIVERY: Record<DeliveryId, string> = {
   relatorio: 'Relatório mensal',
@@ -17,7 +20,7 @@ const DELIVERY_PCT = 12.5;
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 /** One line of the summary: what the part is worth and what it gives so far. */
-function Part({ label, worth, got, note }: { label: string; worth: number; got: number | null; note?: string }) {
+function Part({ label, worth, got, note, index }: { label: string; worth: number; got: number | null; note?: string; index: number }) {
   return (
     <li className="coord__part">
       <span className="coord__part-label">{label}</span>
@@ -25,9 +28,7 @@ function Part({ label, worth, got, note }: { label: string; worth: number; got: 
         vale {num(worth)}% · até agora {got === null ? 'sem dados agora' : `${num(got)}%`}
         {note && <span className="coord__meta"> ({note})</span>}
       </span>
-      <span className="perf__bar" aria-hidden="true">
-        <span className="perf__fill coord__fill" style={{ width: `${got === null ? 0 : Math.min(100, (got / worth) * 100)}%` }} />
-      </span>
+      <Bar percent={got === null ? 0 : (got / worth) * 100} fillClass="coord__fill" delay={0.15 + index * 0.08} />
     </li>
   );
 }
@@ -45,6 +46,7 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
   const { backlog } = view;
   const current = view.month === view.months[0];
   const label = current ? 'antigos agora' : `antigos no fim de ${monthName(view.month)}`;
+  const changed = status !== d.status || obs !== d.obs;
   return (
     <li className="coord__item">
       <div className="coord__line">
@@ -65,15 +67,19 @@ function Delivery({ d, view, onSave }: { d: DeliveryView; view: CoordView; onSav
       )}
       {view.canMark && (
         <div className="coord__form">
-          {STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={s === status} onClick={() => setStatus(s)}>
-              {STATUS[s]}
+          <div className="seg" role="group" aria-label={`Situação: ${DELIVERY[d.id]}`}>
+            {STATUSES.map((s) => (
+              <button key={s} type="button" className={`seg__opt seg__opt--${s}`} aria-pressed={s === status} onClick={() => setStatus(s)}>
+                {STATUS[s]}
+              </button>
+            ))}
+          </div>
+          <input type="text" maxLength={200} value={obs} placeholder="Observação (opcional)" aria-label={`Observação: ${DELIVERY[d.id]}`} onChange={(e) => setObs(e.target.value)} />
+          {changed && (
+            <button type="button" className="btn btn--primary" onClick={() => void onSave(d.id, status, obs)}>
+              Salvar
             </button>
-          ))}
-          <input type="text" maxLength={200} value={obs} aria-label={`Observação: ${DELIVERY[d.id]}`} onChange={(e) => setObs(e.target.value)} />
-          <button type="button" onClick={() => void onSave(d.id, status, obs)}>
-            Salvar
-          </button>
+          )}
         </div>
       )}
     </li>
@@ -158,7 +164,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
   };
 
   return (
-    <section className="card coord__send" aria-label="Fechamento ao financeiro">
+    <Reveal as="section" index={1} className="card coord__send" aria-label="Fechamento ao financeiro">
       <h2>Fechamento ao financeiro</h2>
       <p className="coord__meta">Envia por e-mail as porcentagens de {monthName(view.month)}: cada técnico, a média da equipe e a coordenação.</p>
       {view.envio && (
@@ -182,7 +188,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
           )}
           <iframe title="Prévia do e-mail" sandbox="" srcDoc={preview.html} className="coord__preview-frame" />
           <div className="coord__preview-actions">
-            <button type="button" disabled={sending} onClick={() => void send(preview.versao)}>
+            <button type="button" className="btn btn--primary" disabled={sending} onClick={() => void send(preview.versao)}>
               {sending ? 'Enviando…' : 'Confirmar envio'}
             </button>
             <button type="button" disabled={sending} onClick={() => setPreview(null)}>
@@ -191,7 +197,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
           </div>
         </div>
       ) : (
-        <button type="button" disabled={blocked !== null || sending} onClick={() => void openPreview()}>
+        <button type="button" className="btn btn--primary" disabled={blocked !== null || sending} onClick={() => void openPreview()}>
           {view.envio ? 'Enviar de novo' : 'Enviar ao financeiro'}
         </button>
       )}
@@ -200,7 +206,7 @@ function Fechamento({ view, onSent }: { view: CoordView; onSent: () => void }) {
           {result.msg}
         </p>
       )}
-    </section>
+    </Reveal>
   );
 }
 
@@ -237,26 +243,28 @@ export function Coordenacao({ navigate = (url) => location.assign(url) }: Props)
       <TechBar current="coordenacao" />
       <div className="shell perf">
         {failed && <p className="banner banner--bad">{LOAD_FAILED}</p>}
+        {!view && !failed && <PageSkeleton lines={7} />}
         {view && (
           <>
-            <header className="top">
-              <h1>Metas da coordenação · {monthName(view.month)}</h1>
+            <header className="top pagehead">
+              <h1 className="display">Metas da coordenação · {monthName(view.month)}</h1>
               {other && (
                 <button type="button" onClick={() => { setSaveFailed(false); setMonth(other); }}>
                   Ver {monthName(other)}
                 </button>
               )}
             </header>
-            <section className="card">
+            <Reveal as="section" className="card">
               <ul className="coord__parts">
-                <Part label="Total" worth={100} got={view.estimativa} />
+                <Part index={0} label="Total" worth={100} got={view.estimativa} />
                 <Part
+                  index={1}
                   label="Fatia da equipe"
                   worth={50}
                   got={view.estimativa === null ? null : round1(view.estimativa - delivered)}
                   note={view.equipe.media === null ? undefined : `média do time ${num(round1(view.equipe.media))}%`}
                 />
-                <Part label="Entregas" worth={50} got={delivered} note={`${done} de ${view.entregas.length} cumpridas`} />
+                <Part index={2} label="Entregas" worth={50} got={delivered} note={`${done} de ${view.entregas.length} cumpridas`} />
               </ul>
               <ul className="coord__list">
                 {/* key includes month and server state so the row inputs restart from what was saved */}
@@ -266,7 +274,7 @@ export function Coordenacao({ navigate = (url) => location.assign(url) }: Props)
               </ul>
               {saveFailed && <p className="coord__error" role="alert">{SAVE_FAILED}</p>}
               <small className="perf__foot">Estimativa, não é o cálculo oficial. As entregas são conferidas pelos sócios.</small>
-            </section>
+            </Reveal>
             {view.canSend && <Fechamento key={view.month} view={view} onSent={() => setRefresh((n) => n + 1)} />}
           </>
         )}

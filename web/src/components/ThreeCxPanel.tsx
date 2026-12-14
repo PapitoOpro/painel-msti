@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import type { ThreeCxAbandoned, ThreeCxData } from '../types';
+import { formatDuration } from '../lib/format';
 import { Stat } from './Stat';
+import { Collapse } from './ui/Collapse';
 
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
-  const min = Math.floor(seconds / 60);
-  if (min < 60) return `${min} min`;
-  return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}`;
-}
+export { formatDuration };
 
 const hhmm = (iso: string): string =>
   new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
@@ -74,11 +71,10 @@ export function ThreeCxPanel({ data }: { data: ThreeCxData }) {
         <Stat label="Na fila" value={data.queueWaiting} />
       </div>
       {abandoned && (
-        <button type="button" className="abandoned__toggle" aria-expanded={showAbandoned} onClick={() => setShowAbandoned((v) => !v)}>
-          {showAbandoned ? 'Ocultar abandonadas' : `Mostrar abandonadas (${abandoned.length})`}
-        </button>
+        <Collapse open={showAbandoned}>
+          <AbandonedList items={abandoned} />
+        </Collapse>
       )}
-      {abandoned && showAbandoned && <AbandonedList items={abandoned} />}
 
       <h3>Chamadas em andamento</h3>
       {data.calls.length === 0 ? (

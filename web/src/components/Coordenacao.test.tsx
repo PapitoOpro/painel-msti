@@ -64,6 +64,18 @@ describe('Coordenacao', () => {
     expect(screen.getByText(/mês de ajuste/)).toBeTruthy();
   });
 
+  it('save_shows_only_after_a_change', async () => {
+    reply(() => Response.json(view({ canMark: true })));
+    render(<Coordenacao navigate={go} />);
+    const row = (await screen.findByText('Treinamentos da equipe (12,5%)')).closest('li')!;
+    const save = () => Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar');
+    expect(save()).toBeUndefined();
+    fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === '✔ cumprida')!);
+    expect(save()).toBeTruthy();
+    fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'pendente')!);
+    expect(save()).toBeUndefined();
+  });
+
   it('coordinator_has_no_mark_buttons', async () => {
     reply(() => Response.json(view()));
     render(<Coordenacao navigate={go} />);
@@ -92,6 +104,7 @@ describe('Coordenacao', () => {
     reply((_url, init) => (init?.method === 'PUT' ? new Response(null, { status: 403 }) : Response.json(view({ canMark: true }))));
     render(<Coordenacao navigate={go} />);
     const row = (await screen.findByText('Treinamentos da equipe (12,5%)')).closest('li')!;
+    fireEvent.change(row.querySelector('input')!, { target: { value: 'Em andamento' } });
     fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar')!);
     expect(await screen.findByText('Não foi possível salvar. Tente de novo.')).toBeTruthy();
     expect(go).not.toHaveBeenCalled();
@@ -137,6 +150,7 @@ describe('Coordenacao', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ver novembro' }));
     await screen.findByRole('heading', { name: 'Metas da coordenação · novembro' });
     const row = screen.getByText('Treinamentos da equipe (12,5%)').closest('li')!;
+    fireEvent.change(row.querySelector('input')!, { target: { value: 'Em andamento' } });
     fireEvent.click(Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Salvar')!);
     await waitFor(() => expect(f.mock.calls.filter(([u]) => u === '/api/desempenho/coordenacao?mes=2026-11')).toHaveLength(2));
     const put = f.mock.calls.find(([, init]) => init?.method === 'PUT')!;

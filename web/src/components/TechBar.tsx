@@ -1,34 +1,33 @@
-import { useEffect, useState } from 'react';
-
-type Tool = 'painel' | 'ferramentas' | 'desempenho' | 'equipe' | 'coordenacao' | 'cadastro';
-
-const TOOLS: { id: Tool; label: string; href: string; only?: 'suporte' | 'gestor' | 'coordenador' | 'socio' | 'admin' }[] = [
-  { id: 'painel', label: 'Painel', href: '/painel' },
-  { id: 'ferramentas', label: 'Ferramentas', href: '/ferramentas/' },
-  { id: 'desempenho', label: 'Meu desempenho', href: '/painel/desempenho', only: 'suporte' },
-  { id: 'equipe', label: 'Desempenho da equipe', href: '/painel/equipe', only: 'gestor' },
-  { id: 'coordenacao', label: 'Minhas metas', href: '/painel/coordenacao', only: 'coordenador' },
-  { id: 'coordenacao', label: 'Coordenação', href: '/painel/coordenacao', only: 'socio' },
-  { id: 'cadastro', label: 'Cadastro', href: '/painel/cadastro', only: 'admin' },
-];
-type Me = { email: string; admin?: boolean; suporte?: boolean; gestor?: boolean; coordenador?: boolean; socio?: boolean };
+import { LogOut, Moon, Sun } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '../hooks/useTheme';
+import { toolsFor, type Me, type Tool } from '../tools';
 
 interface Props {
   /** Ferramenta aberta; ausente na página inicial da área. */
   current?: Tool;
   navigate?: (url: string) => void;
+  /** Called once with the signed-in person (or null), so the page can reuse it instead of asking again. */
+  onMe?: (me: Me | null) => void;
 }
 
 /** Barra comum da área técnica; as Ferramentas (TOTVS) repetem a mesma marcação e classes. */
-export function TechBar({ current, navigate = (url) => location.assign(url) }: Props) {
+export function TechBar({ current, navigate = (url) => location.assign(url), onMe }: Props) {
   const [me, setMe] = useState<Me | null>(null);
+  const { theme, toggle } = useTheme();
   const email = me?.email ?? null;
+  // A notification: a new function on each render must not refetch.
+  const notify = useRef(onMe);
+  notify.current = onMe;
 
   useEffect(() => {
     const ctrl = new AbortController();
     fetch('/auth/me', { signal: ctrl.signal, credentials: 'same-origin' })
       .then(async (res) => (res.ok ? ((await res.json()) as Me) : null))
-      .then(setMe)
+      .then((m) => {
+        setMe(m);
+        notify.current?.(m);
+      })
       .catch(() => undefined);
     return () => ctrl.abort();
   }, []);
@@ -41,6 +40,8 @@ export function TechBar({ current, navigate = (url) => location.assign(url) }: P
     }
   };
 
+  const nextTheme = theme === 'dark' ? 'Tema claro' : 'Tema escuro';
+
   return (
     <nav className="techbar" aria-label="Área técnica">
       <a className="techbar__brand" href="/">
@@ -48,10 +49,7 @@ export function TechBar({ current, navigate = (url) => location.assign(url) }: P
         <span>Área técnica</span>
       </a>
       <div className="techbar__nav">
-        {TOOLS.filter((t) => !t.only || me?.[t.only])
-          // A coordinator who is also a partner gets a single button: "Minhas metas".
-          .filter((t, i, all) => all.findIndex((o) => o.id === t.id) === i)
-          .map((t) => (
+        {toolsFor(me).map((t) => (
           <a key={t.id} href={t.href} aria-current={t.id === current ? 'page' : undefined}>
             {t.label}
           </a>
@@ -59,7 +57,11 @@ export function TechBar({ current, navigate = (url) => location.assign(url) }: P
       </div>
       <div className="techbar__user">
         {email && <span>{email}</span>}
-        <button type="button" onClick={() => void logout()}>
+        <button type="button" className="techbar__icon" aria-label={nextTheme} title={nextTheme} onClick={toggle}>
+          {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+        </button>
+        <button type="button" className="techbar__logout" onClick={() => void logout()}>
+          <LogOut size={15} aria-hidden="true" />
           Sair
         </button>
       </div>

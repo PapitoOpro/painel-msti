@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DesempenhoView, MetricView, PillarId, PillarView, TeamView } from '../types';
 import { LABEL, LOAD_FAILED, PerfCard, SITUATION, monthName, updatedText, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
+import { Drawer } from './ui/Overlay';
+import { Reveal } from './ui/Reveal';
+import { PageSkeleton } from './ui/Skeleton';
 
 const PILLAR: Record<PillarId, string> = { chamados: 'Chamados', satisfacao: 'Satisfação', atendimento: 'Atendimento', qualidade: 'Qualidade e rotina' };
 
@@ -31,7 +34,11 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
 
   const pct = (n: number | null | undefined) =>
     n === null || n === undefined ? <td className="team__na" title="sem dados agora">—</td> : <td><strong>{Math.round(n)}%</strong></td>;
-  const selectedVar = selected ? team?.variavel[selected.person] : null;
+  // Keeps the last person on screen while the panel slides out.
+  const last = useRef<DesempenhoView | undefined>(undefined);
+  if (selected) last.current = selected;
+  const shown = selected ?? last.current;
+  const shownVar = shown ? team?.variavel[shown.person] : null;
 
   const row = (v: DesempenhoView, total: boolean) => (
     <tr key={v.person} className={total ? 'team__total' : v.person === open ? 'team__open' : undefined}>
@@ -57,13 +64,14 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
       <TechBar current="equipe" />
       <div className="shell perf">
         {failed && <p className="banner banner--bad">{LOAD_FAILED}</p>}
+        {!team && !failed && <PageSkeleton lines={6} />}
         {team && (
           <>
-            <header className="top">
-              <h1>Desempenho da equipe · {monthName(team.month)}</h1>
+            <header className="top pagehead">
+              <h1 className="display">Desempenho da equipe · {monthName(team.month)}</h1>
               {updated && <span className="perf__updated" title="Última atualização de cada fonte">{updated}</span>}
             </header>
-            <section className="card team">
+            <Reveal as="section" className="card team">
               <table className="team__table">
                 <thead>
                   <tr>
@@ -82,20 +90,24 @@ export function Equipe({ navigate = (url) => location.assign(url) }: Props) {
                 </tbody>
               </table>
               <small className="perf__foot">Clique no nome para ver o detalhe. Equipe: soma dos casos de todos.</small>
-            </section>
-            {selected && (
-              <>
-                <h2 className="team__who">{selected.person}</h2>
-                <PerfCard view={selected} />
-                {selectedVar && (
-                  <ul className="team__pillars">
-                    {selectedVar.pillars.map((p) => (
-                      <li key={p.id}>{pillarText(p)}</li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
+            </Reveal>
+            <Drawer open={Boolean(selected)} title={shown?.person ?? ''} onClose={() => setOpen(null)}>
+              {shown && (
+                <>
+                  <PerfCard view={shown} />
+                  {shownVar && (
+                    <section className="team__var">
+                      <h3>Variável estimado · {Math.round(shownVar.percent)}%</h3>
+                      <ul className="team__pillars">
+                        {shownVar.pillars.map((p) => (
+                          <li key={p.id}>{pillarText(p)}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </>
+              )}
+            </Drawer>
           </>
         )}
       </div>

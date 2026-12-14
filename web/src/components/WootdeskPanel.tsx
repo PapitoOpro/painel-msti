@@ -1,3 +1,6 @@
+import { motion } from 'motion/react';
+import { shortDateTime } from '../lib/format';
+import { EASE, useInstant } from '../lib/motion';
 import type { AgentStatus, StatusEvent, WootdeskData } from '../types';
 import { AssigneeGroup, groupByAssignee } from './AssigneeGroup';
 import { ConversationRow } from './ConversationRow';
@@ -11,13 +14,19 @@ const minutes = (s: number | null): string => (s === null ? '—' : `${Math.roun
 const verb = (to: AgentStatus): string => (to === 'offline' ? 'ficou OFFLINE' : to === 'busy' ? 'ficou OCUPADO' : 'voltou ONLINE');
 
 function EventLine({ e }: { e: StatusEvent }) {
+  const instant = useInstant();
   return (
-    <div className={`evt evt--${e.to}`}>
+    <motion.div
+      className={`evt evt--${e.to}`}
+      initial={instant ? false : { opacity: 0, x: -8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.3, ease: EASE }}
+    >
       <b>
         {e.name} {verb(e.to)}
       </b>{' '}
       às {hhmm(e.ts)}
-    </div>
+    </motion.div>
   );
 }
 
@@ -29,45 +38,8 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
 
   return (
     <>
-      {/* Team first: who is available, recent status changes, and the open count per agent */}
-      <h3 className="first">
-        Online · {online.length} de {data.agentsStatus.length}
-      </h3>
-      <div className="chips">
-        {online.map((a) => (
-          <span key={a.name} className={`chip chip--${a.status}`}>
-            {a.name}
-            {a.status === 'busy' && <small> ocupado</small>}
-          </span>
-        ))}
-      </div>
-      {offline.length > 0 && (
-        <>
-          <h3>Offline · {offline.length}</h3>
-          <div className="chips">
-            {offline.map((a) => (
-              <span key={a.name} className="chip chip--offline">
-                {a.name}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-
-      {recent.map((e) => (
-        <EventLine key={`${e.name}-${e.ts}`} e={e} />
-      ))}
-
-      <ul className="list">
-        {data.byAgent.map((a) => (
-          <li key={a.name}>
-            <span>{a.name}</span>
-            <b>{a.open}</b>
-          </li>
-        ))}
-      </ul>
-
-      <div className="stats">
+      {/* Deadline first: numbers, the overdue banner and who holds each late conversation */}
+      <div className="stats stats--3">
         <Stat label="Abertas" value={data.open} />
         <Stat label="Sem atribuição" value={data.unassigned} />
         <Stat label="1ª resposta hoje" value={minutes(data.firstResponseAvgSec)} />
@@ -104,13 +76,63 @@ export function WootdeskPanel({ data, now = Date.now }: { data: WootdeskData; no
           <h3>Fora do horário</h3>
           <p>
             <b>{sla.outsideHours.count} a tratar</b>
-            {sla.outsideHours.oldestAt && <small> · mais antiga: {new Date(sla.outsideHours.oldestAt).toLocaleString('pt-BR')}</small>}
+            {sla.outsideHours.oldestAt && <small> · mais antiga: {shortDateTime(sla.outsideHours.oldestAt)}</small>}
           </p>
           {sla.outsideHours.conversations.map((c) => (
             <ConversationRow key={c.id} conv={c} />
           ))}
         </section>
       )}
+
+      {/* Then the team: who is available, recent status changes, and the open count per agent */}
+      <section className="team-block">
+        <h3>
+          Online · {online.length} de {data.agentsStatus.length}
+        </h3>
+        <div className="chips">
+          {online.map((a) => (
+            <span key={a.name} className={`chip chip--${a.status}`}>
+              <span className="chip__dot" aria-hidden="true" />
+              {a.name}
+              {a.status === 'busy' && <small> ocupado</small>}
+            </span>
+          ))}
+        </div>
+        {offline.length > 0 && (
+          <>
+            <h3>Offline · {offline.length}</h3>
+            <div className="chips">
+              {offline.map((a) => (
+                <span key={a.name} className="chip chip--offline">
+                  {a.name}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+
+        {recent.length > 0 && (
+          <div className="events">
+            {recent.map((e) => (
+              <EventLine key={`${e.name}-${e.ts}`} e={e} />
+            ))}
+          </div>
+        )}
+
+        {data.byAgent.length > 0 && (
+          <>
+            <h3>Abertas por atendente</h3>
+            <ul className="list">
+              {data.byAgent.map((a) => (
+                <li key={a.name}>
+                  <span>{a.name}</span>
+                  <b>{a.open}</b>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </>
   );
 }

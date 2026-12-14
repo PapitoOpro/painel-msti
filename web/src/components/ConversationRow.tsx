@@ -1,5 +1,8 @@
+import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
+import { formatMinutes } from '../lib/format';
 import type { ChatMessage, ConvRef } from '../types';
+import { Collapse } from './ui/Collapse';
 
 const WOOTDESK_CONVERSATION_URL = 'https://app.wootdesk.com.br/app/accounts/3/conversations/';
 
@@ -32,11 +35,11 @@ export function ConversationRow({ conv }: { conv: ConvRef }) {
           {conv.contact ?? `conversa ${conv.id}`}
           {conv.assignee ? <small> · {conv.assignee}</small> : <small> · sem atendente</small>}
         </span>
-        <b>{conv.waitingMin} min</b>
+        <b>{formatMinutes(conv.waitingMin)}</b>
       </button>
-      {open && (
+      <Collapse open={open}>
         <div className="conv__body">
-          {load.state === 'loading' && <p className="muted">carregando mensagens…</p>}
+          {load.state === 'loading' && <p className="muted" aria-busy="true">carregando mensagens…</p>}
           {load.state === 'error' && <p className="muted">Não foi possível carregar as mensagens.</p>}
           {load.state === 'ok' &&
             load.messages.map((m, i) => (
@@ -48,10 +51,10 @@ export function ConversationRow({ conv }: { conv: ConvRef }) {
               </p>
             ))}
           <a href={`${WOOTDESK_CONVERSATION_URL}${conv.id}`} target="_blank" rel="noopener noreferrer">
-            Abrir no WootDesk ↗
+            Abrir no WootDesk <ExternalLink size={13} aria-hidden="true" />
           </a>
         </div>
-      )}
+      </Collapse>
     </div>
   );
 }

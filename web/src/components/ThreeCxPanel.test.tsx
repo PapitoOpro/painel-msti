@@ -135,16 +135,18 @@ describe('ThreeCxPanel abandoned list', () => {
     expect(screen.getByText('Tentou retornar (Rildo às 09:10)')).toBeTruthy();
   });
 
-  it('visible_button_shows_and_hides_the_list', () => {
+  it('clicking_missed_again_hides_the_list', () => {
     render(<ThreeCxPanel data={{ ...base, abandonedToday }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar abandonadas (2)' }));
+    const missed = screen.getByRole('button', { name: /Perdidas hoje/ });
+    fireEvent.click(missed);
+    expect(missed.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Sem retorno')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar abandonadas' }));
+    fireEvent.click(missed);
     expect(screen.queryByText('Sem retorno')).toBeNull();
   });
 
-  it('no_visible_button_when_call_log_unavailable', () => {
-    render(<ThreeCxPanel data={base} />);
+  it('missed_is_the_only_control_for_the_list', () => {
+    render(<ThreeCxPanel data={{ ...base, abandonedToday }} />);
     expect(screen.queryByRole('button', { name: /abandonadas/ })).toBeNull();
   });
 

@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useState } from 'react';
 import type { BomControleData, PeriodId } from '../types';
 import { Stat } from './Stat';
@@ -86,7 +87,7 @@ export function BomControlePanel({ data }: { data: BomControleData }) {
           </button>
         ))}
       </div>
-      <div className="stats">
+      <div className="stats stats--4">
         <Stat label="Em aberto agora" value={data.open} onClick={() => toggle({ kind: 'open' })} pressed={isPicked({ kind: 'open' })} />
         <Stat label="Finalizados" value={finishedCount} onClick={() => toggle({ kind: 'finished' })} pressed={isPicked({ kind: 'finished' })} />
         <Stat label={`Abertos (${range})`} value={period.opened} onClick={() => toggle({ kind: 'opened' })} pressed={isPicked({ kind: 'opened' })} />
@@ -139,8 +140,8 @@ export function BomControlePanel({ data }: { data: BomControleData }) {
             <h3>
               {selection.title} ({selection.count})
             </h3>
-            <button type="button" className="tickets__close" aria-label="Fechar lista" onClick={() => setPick(null)}>
-              ×
+            <button type="button" className="icon-btn icon-btn--sm" aria-label="Fechar lista" onClick={() => setPick(null)}>
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
           {selection.ids.length > 0 && (

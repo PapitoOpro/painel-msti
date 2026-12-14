@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DesempenhoView, MetricId, MetricView, Situation, ToFinish } from '../types';
 import { TechBar } from './TechBar';
+import { Bar } from './ui/Bar';
+import { Reveal } from './ui/Reveal';
+import { PageSkeleton } from './ui/Skeleton';
 
 export const LABEL: Record<MetricId, string> = {
   prazo: 'Chamados no prazo',
@@ -39,7 +42,7 @@ function late(min: number): string {
 
 const finishText = (t: ToFinish): string => `#${t.id} ${PRIORITY[t.priority] ?? t.priority}, ${t.dueToday ? 'vence hoje' : late(t.overdueMin)}`;
 
-function Metric({ m, lock }: { m: MetricView; lock: boolean }) {
+function Metric({ m, lock, index }: { m: MetricView; lock: boolean; index: number }) {
   const target = `${m.kind === 'min' ? 'meta' : 'máx'} ${m.target}%`;
   let body;
   if (!m.available) body = <span className="perf__note">sem dados agora</span>;
@@ -47,9 +50,7 @@ function Metric({ m, lock }: { m: MetricView; lock: boolean }) {
   else
     body = (
       <>
-        <span className="perf__bar" aria-hidden="true">
-          <span className={`perf__fill perf__fill--${m.situation ?? 'none'}`} style={{ width: `${Math.min(100, m.value)}%` }} />
-        </span>
+        <Bar percent={m.value} fillClass={`perf__fill--${m.situation ?? 'none'}`} delay={0.15 + index * 0.06} />
         <strong className="perf__value">{Math.round(m.value)}%</strong>
         <span className="perf__target">{target}</span>
         {m.situation && <span className={`perf__sit perf__sit--${m.situation}`}>{SITUATION[m.situation]}</span>}
@@ -70,8 +71,8 @@ export function PerfCard({ view }: { view: DesempenhoView }) {
   return (
     <section className="card">
       <ul className="perf__list">
-        {view.metrics.map((m) => (
-          <Metric key={m.id} m={m} lock={m.id === 'primeiraResposta' && view.lockWarning} />
+        {view.metrics.map((m, i) => (
+          <Metric key={m.id} m={m} index={i} lock={m.id === 'primeiraResposta' && view.lockWarning} />
         ))}
         <li className="perf__row perf__row--manual">
           <span className="perf__label">Qualidade e rotina — avaliada pelo gestor</span>
@@ -146,13 +147,16 @@ export function Desempenho({ navigate = (url) => location.assign(url) }: Props) 
       <TechBar current="desempenho" />
       <div className="shell perf">
         {failed && <p className="banner banner--bad">{LOAD_FAILED}</p>}
+        {!view && !failed && <PageSkeleton />}
         {view && (
           <>
-            <header className="top">
-              <h1>Meu desempenho · {monthName(view.month)}</h1>
+            <header className="top pagehead">
+              <h1 className="display">Meu desempenho · {monthName(view.month)}</h1>
               {updated && <span className="perf__updated" title="Última atualização de cada fonte">{updated}</span>}
             </header>
-            <PerfCard view={view} />
+            <Reveal>
+              <PerfCard view={view} />
+            </Reveal>
           </>
         )}
       </div>

@@ -6,10 +6,13 @@ import { Coordenacao } from './components/Coordenacao';
 import { Desempenho } from './components/Desempenho';
 import { Equipe } from './components/Equipe';
 import { Portal } from './components/Portal';
+import { installPointerTracker } from './lib/pointer';
+import { storedTheme } from './hooks/useTheme';
 import { routeOf } from './route';
 import './theme.css';
 
-document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.theme = storedTheme();
+installPointerTracker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

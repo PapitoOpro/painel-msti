@@ -88,16 +88,25 @@ describe('Cadastro', () => {
   });
 
   it('remove_asks_confirmation', async () => {
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<Cadastro navigate={go} />);
     const row = (await screen.findByText('Victor')).closest('tr')!;
     fireEvent.click(within(row).getByRole('button', { name: 'Remover' }));
-    expect(ask).toHaveBeenCalledWith('Remover Victor? A pessoa perde o acesso na hora.');
+    const ask = screen.getByRole('alertdialog', { name: 'Remover Victor?' });
+    expect(ask.textContent).toContain('perde o acesso');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancelar' }));
     expect(calls('DELETE')).toHaveLength(0);
-    ask.mockReturnValue(true);
     fireEvent.click(within(row).getByRole('button', { name: 'Remover' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sim, remover' }));
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
     expect(calls('DELETE')[0]![0]).toBe('/api/cadastro/victor%40mstiautomacao.com.br');
+  });
+
+  it('form_opens_in_a_side_panel', async () => {
+    render(<Cadastro navigate={go} />);
+    await screen.findByText('Victor');
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir pessoa' }));
+    const panel = screen.getByRole('dialog', { name: 'Incluir pessoa' });
+    expect(within(panel).getByLabelText('E-mail')).toBeTruthy();
   });
 
   it('shows_conflict_message', async () => {

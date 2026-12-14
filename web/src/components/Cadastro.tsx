@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { Pencil, Trash2, UserPlus } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { PessoaInput, PessoaView } from '../types';
 import { LOAD_FAILED, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
+import { Confirm, Drawer } from './ui/Overlay';
+import { Reveal } from './ui/Reveal';
+import { Skeleton } from './ui/Skeleton';
 
 type Flag = 'suporte' | 'gestor' | 'coordenador' | 'socio';
 
@@ -66,6 +70,11 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
   const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<PessoaView | null>(null);
+  // Keeps the form on screen while the panel slides out.
+  const lastDraft = useRef<Draft | null>(null);
+  if (draft) lastDraft.current = draft;
+  const shown = draft ?? lastDraft.current;
 
   /** Sends one change; true when it went through. 401 goes to the login. */
   const send = async (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<boolean> => {
@@ -112,8 +121,9 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
   };
 
   const remove = async (p: PessoaView) => {
-    if (!window.confirm(`Remover ${p.name}? A pessoa perde o acesso na hora.`)) return;
-    if ((await send(personUrl(p.email), 'DELETE')) && draft?.email === p.email) setDraft(null);
+    const ok = await send(personUrl(p.email), 'DELETE');
+    setRemoving(null);
+    if (ok && draft?.email === p.email) setDraft(null);
   };
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
@@ -123,9 +133,10 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
       <TechBar current="cadastro" />
       <div className="shell perf cad">
         {failed && <p className="banner banner--bad">{LOAD_FAILED}</p>}
-        <header className="top">
-          <h1>Cadastro da equipe</h1>
-          <button type="button" onClick={() => open(empty(), true)}>
+        <header className="top pagehead">
+          <h1 className="display">Cadastro da equipe</h1>
+          <button type="button" className="btn btn--primary" onClick={() => open(empty(), true)}>
+            <UserPlus size={16} aria-hidden="true" />
             Incluir pessoa
           </button>
         </header>
@@ -136,22 +147,21 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
           </p>
         )}
 
-        {draft && (
-          <section className="card">
+        <Drawer open={Boolean(draft)} title={isNew ? 'Incluir pessoa' : `Editar ${shown?.name ?? ''}`} onClose={() => setDraft(null)}>
+          {shown && (
             <form className="cad__form" onSubmit={(e) => void save(e)}>
-              <h2>{isNew ? 'Incluir pessoa' : `Editar ${draft.name}`}</h2>
               <div className="cad__field">
                 <label htmlFor="cad-email">E-mail</label>
-                <input id="cad-email" type="email" required readOnly={!isNew} value={draft.email} onChange={(e) => set('email', e.target.value)} />
+                <input id="cad-email" type="email" required data-autofocus={isNew || undefined} readOnly={!isNew} value={shown.email} onChange={(e) => set('email', e.target.value)} />
               </div>
               <div className="cad__field">
                 <label htmlFor="cad-name">Nome</label>
-                <input id="cad-name" type="text" required maxLength={80} aria-describedby="cad-name-help" value={draft.name} onChange={(e) => set('name', e.target.value)} />
+                <input id="cad-name" type="text" required data-autofocus={!isNew || undefined} maxLength={80} aria-describedby="cad-name-help" value={shown.name} onChange={(e) => set('name', e.target.value)} />
                 <small id="cad-name-help">Exatamente como aparece no Bom Controle. Mudar o nome pode separar o histórico de desempenho.</small>
               </div>
               <div className="cad__field">
                 <label htmlFor="cad-role">Tipo</label>
-                <select id="cad-role" value={draft.role} onChange={(e) => set('role', e.target.value as Draft['role'])}>
+                <select id="cad-role" value={shown.role} onChange={(e) => set('role', e.target.value as Draft['role'])}>
                   <option value="tecnico">Técnico — atende chamados</option>
                   <option value="apoio">Apoio — só acompanha, não entra na fila</option>
                 </select>
@@ -160,14 +170,14 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
                 <legend>Funções</legend>
                 {FLAGS.map((fl) => (
                   <label key={fl.id}>
-                    <input type="checkbox" checked={draft[fl.id]} onChange={(e) => set(fl.id, e.target.checked)} />
+                    <input type="checkbox" checked={shown[fl.id]} onChange={(e) => set(fl.id, e.target.checked)} />
                     {fl.label} <span className="coord__meta">— {fl.help}</span>
                   </label>
                 ))}
               </fieldset>
               <div className="cad__field">
                 <label htmlFor="cad-wootdesk">Nome no Wootdesk</label>
-                <input id="cad-wootdesk" type="text" maxLength={80} aria-describedby="cad-wootdesk-help" value={draft.wootdeskName} onChange={(e) => set('wootdeskName', e.target.value)} />
+                <input id="cad-wootdesk" type="text" maxLength={80} aria-describedby="cad-wootdesk-help" value={shown.wootdeskName} onChange={(e) => set('wootdeskName', e.target.value)} />
                 <small id="cad-wootdesk-help">Só se for diferente do nome no Bom Controle.</small>
               </div>
               <div className="cad__field">
@@ -178,14 +188,14 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
                   autoComplete="new-password"
                   maxLength={200}
                   aria-describedby="cad-pass-help"
-                  value={draft.pass}
-                  disabled={draft.limparSenha}
+                  value={shown.pass}
+                  disabled={shown.limparSenha}
                   onChange={(e) => set('pass', e.target.value)}
                 />
                 <small id="cad-pass-help">Senha do e-mail da pessoa, para ler os avisos do Bom Controle. Deixe em branco para manter a atual.</small>
                 {!isNew && (
                   <label className="cad__check">
-                    <input type="checkbox" checked={draft.limparSenha} onChange={(e) => set('limparSenha', e.target.checked)} />
+                    <input type="checkbox" checked={shown.limparSenha} onChange={(e) => set('limparSenha', e.target.checked)} />
                     Apagar senha cadastrada
                   </label>
                 )}
@@ -196,7 +206,7 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
                 </p>
               )}
               <div className="cad__actions">
-                <button type="submit" className="cad__primary" disabled={busy}>
+                <button type="submit" className="btn btn--primary" disabled={busy}>
                   Salvar
                 </button>
                 <button type="button" onClick={() => setDraft(null)}>
@@ -204,11 +214,16 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
                 </button>
               </div>
             </form>
+          )}
+        </Drawer>
+
+        {!people && !failed && (
+          <section className="card">
+            <Skeleton lines={6} />
           </section>
         )}
-
         {people && (
-          <section className="card">
+          <Reveal as="section" className="card">
             <table className="cad__table">
               <thead>
                 <tr>
@@ -238,9 +253,11 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
                     <td className={p.temSenha ? undefined : 'coord__meta'}>{p.temSenha ? 'cadastrada' : 'sem senha'}</td>
                     <td className="cad__row-actions">
                       <button type="button" onClick={() => open(fromView(p), false)}>
+                        <Pencil size={14} aria-hidden="true" />
                         Editar
                       </button>
-                      <button type="button" disabled={busy} onClick={() => void remove(p)}>
+                      <button type="button" className="btn--quiet-danger" disabled={busy} onClick={() => setRemoving(p)}>
+                        <Trash2 size={14} aria-hidden="true" />
                         Remover
                       </button>
                     </td>
@@ -249,8 +266,17 @@ export function Cadastro({ navigate = (url) => location.assign(url) }: Props) {
               </tbody>
             </table>
             {people.length === 0 && <p className="coord__meta">Ninguém cadastrado ainda.</p>}
-          </section>
+          </Reveal>
         )}
+        <Confirm
+          open={Boolean(removing)}
+          title={`Remover ${removing?.name ?? ''}?`}
+          message="A pessoa perde o acesso ao painel e às ferramentas na hora."
+          confirmLabel="Sim, remover"
+          busy={busy}
+          onConfirm={() => removing && void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
       </div>
     </>
   );
