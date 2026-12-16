@@ -506,6 +506,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ---------- Novidades TOTVS ---------- */
 .perf.news { max-width: 1320px; }
+.news__heading { margin-right: auto; min-width: 0; }
+.news__heading h1 { margin: 0; }
+.news__lead { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+.news .pagehead { align-items: flex-end; }
 .news__head { display: flex; align-items: center; gap: 12px; }
 .news__head .news__title { margin-right: auto; }
 .news__toggle { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; transition: color 0.2s, border-color 0.2s; }

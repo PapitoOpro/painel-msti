@@ -110,7 +110,10 @@ export function Novidades({ navigate = (url) => location.assign(url) }: Props) {
         {data && (
           <>
             <header className="top pagehead">
-              <h1 className="display">Novidades TOTVS</h1>
+              <div className="news__heading">
+                <h1 className="display">Novidades TOTVS</h1>
+                <p className="news__lead">Food PDV, lido do TDN da TOTVS algumas vezes por dia. Quando sai uma publicação nova, todos do cadastro recebem um e-mail.</p>
+              </div>
               {data.updatedAt && <span className="perf__updated">TDN lido em {at(data.updatedAt)}</span>}
             </header>
             {data.error && (
@@ -135,7 +138,6 @@ export function Novidades({ navigate = (url) => location.assign(url) }: Props) {
                   })}
                 </ul>
               )}
-              <small className="perf__foot">Food PDV, lido do TDN da TOTVS algumas vezes por dia. Quando sai uma publicação nova, todos do cadastro recebem um e-mail.</small>
             </Reveal>
           </>
         )}
