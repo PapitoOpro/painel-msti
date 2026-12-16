@@ -1,0 +1,77 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Novidade, NovidadesView } from '../types';
+import { matches, Novidades } from './Novidades';
+
+const item = (id: string, over: Partial<Novidade> = {}): Novidade => ({
+  id,
+  title: `Release PDV 4.26${id}`,
+  expedicao: 'Expedição 2026 Food PDV',
+  when: '2026-02-11T18:09:00Z',
+  url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${id}`,
+  excerpt: '',
+  foundAt: null,
+  nova: false,
+  ...over,
+});
+const view: NovidadesView = {
+  updatedAt: '2026-12-16T13:05:00Z',
+  error: null,
+  items: [item('02', { nova: true, excerpt: 'Nova emissão de NFC-e em contingência' }), item('01', { excerpt: 'Correção na impressão da comanda' })],
+};
+
+describe('Novidades', () => {
+  let f: ReturnType<typeof vi.fn>;
+  let go: ReturnType<typeof vi.fn<(url: string) => void>>;
+  beforeEach(() => {
+    f = vi.fn();
+    go = vi.fn<(url: string) => void>();
+    vi.stubGlobal('fetch', f);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+  const reply = (api: () => Response) =>
+    f.mockImplementation(async (url: string) => (url === '/auth/me' ? Response.json({ email: 'victor@mstiautomacao.com.br' }) : api()));
+
+  it('lists_releases_with_link_to_tdn_and_marks_new_ones', async () => {
+    reply(() => Response.json(view));
+    render(<Novidades navigate={go} />);
+    const link = await screen.findByRole('link', { name: 'Release PDV 4.2602' });
+    expect(link.getAttribute('href')).toBe('https://tdn.totvs.com/pages/viewpage.action?pageId=02');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(screen.getAllByText('nova')).toHaveLength(1);
+    expect(screen.getByText('TDN lido em 16/12, 10:05')).toBeTruthy();
+  });
+
+  it('search_filters_by_title_or_text_ignoring_accents', async () => {
+    reply(() => Response.json(view));
+    render(<Novidades navigate={go} />);
+    const box = await screen.findByRole('searchbox', { name: 'Buscar nas novidades' });
+    fireEvent.change(box, { target: { value: 'impressao' } });
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('a')!.textContent)).toEqual(['Release PDV 4.2601']);
+    fireEvent.change(box, { target: { value: 'xyz' } });
+    expect(screen.getByText('Nada encontrado para “xyz”.')).toBeTruthy();
+  });
+
+  it('warns_when_tdn_could_not_be_read', async () => {
+    reply(() => Response.json({ ...view, error: 'Não foi possível ler o TDN agora.' }));
+    render(<Novidades navigate={go} />);
+    expect(await screen.findByText(/Não foi possível ler o TDN agora\./)).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('without_session_goes_to_login_and_back', async () => {
+    reply(() => new Response(null, { status: 401 }));
+    render(<Novidades navigate={go} />);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/?next=/painel/novidades'));
+  });
+
+  it('matches_is_case_and_accent_insensitive', () => {
+    expect(matches(item('1', { excerpt: 'Emissão' }), 'EMISSAO')).toBe(true);
+    expect(matches(item('1'), '  ')).toBe(true);
+    expect(matches(item('1'), 'balança')).toBe(false);
+  });
+});

@@ -275,3 +275,22 @@ export interface PessoaInput {
   pass?: string;
   limparSenha?: boolean;
 }
+
+/** One TOTVS release page from TDN (GET /api/novidades). */
+export interface Novidade {
+  id: string;
+  title: string;
+  expedicao: string;
+  when: string;
+  url: string;
+  excerpt: string;
+  foundAt: string | null;
+  /** Found by the panel in the last 7 days. */
+  nova: boolean;
+}
+
+export interface NovidadesView {
+  updatedAt: string | null;
+  error: string | null;
+  items: Novidade[];
+}

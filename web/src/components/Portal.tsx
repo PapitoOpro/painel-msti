@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, ClipboardCheck, Gauge, LayoutDashboard, Users, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BarChart3, ClipboardCheck, Gauge, LayoutDashboard, Newspaper, Users, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { safeNext } from '../route';
 import { toolsFor, type Me, type Tool } from '../tools';
@@ -16,6 +16,7 @@ const ICON: Record<Tool, LucideIcon> = {
   equipe: BarChart3,
   coordenacao: ClipboardCheck,
   cadastro: Users,
+  novidades: Newspaper,
 };
 /** The two tools everyone uses get the big cards; the rest follow, smaller. */
 const FEATURED: Tool[] = ['painel', 'ferramentas'];

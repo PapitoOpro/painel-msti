@@ -80,6 +80,11 @@ const envSchema = z.object({
     .default('Instalação,Atualização,Reinstalação,Treinamento,Acompanhamento inicial,Reativação,Troca de CNPJ')
     .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
   DESEMPENHO_REFRESH_MS: z.coerce.number().int().min(60_000).default(600_000),
+  // "Novidades TOTVS": a known "Expedição AAAA Food PDV" page on TDN (empty turns the reading off).
+  TDN_PAGE_ID: z.string().trim().regex(/^\d{0,15}$/).default('1040997774'),
+  TDN_URL: z.string().url().default('https://tdn.totvs.com'),
+  TDN_REFRESH_MS: z.coerce.number().int().min(600_000).default(21_600_000),
+  NOVIDADES_LINK: z.string().url().default('https://tecnico.mstiautomacao.com.br/painel/novidades'),
 });
 
 export interface Config {
@@ -102,6 +107,8 @@ export interface Config {
   web: { user: string; pass: string; chromePath?: string; noSandbox: boolean } | null;
   bomcontrole: { senders: string[]; reportSender: string; closedStages: string[]; autoCloseDays: number };
   desempenho: { projectTypes: string[]; refreshMs: number };
+  /** TDN releases watched for "Novidades TOTVS"; null when turned off. */
+  tdn: { pageId: string; url: string; refreshMs: number; link: string } | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -128,5 +135,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     web: e.BOMCONTROLE_USER && e.BOMCONTROLE_PASS ? { user: e.BOMCONTROLE_USER, pass: e.BOMCONTROLE_PASS, ...(e.CHROME_PATH ? { chromePath: e.CHROME_PATH } : {}), noSandbox: e.BROWSER_NO_SANDBOX } : null,
     bomcontrole: { senders: e.BOMCONTROLE_SENDERS, reportSender: e.BOMCONTROLE_REPORT_SENDER, closedStages: e.BOMCONTROLE_CLOSED_STAGES, autoCloseDays: e.BOMCONTROLE_AUTOCLOSE_DAYS },
     desempenho: { projectTypes: e.DESEMPENHO_PROJECT_TYPES, refreshMs: e.DESEMPENHO_REFRESH_MS },
+    tdn: e.TDN_PAGE_ID ? { pageId: e.TDN_PAGE_ID, url: e.TDN_URL, refreshMs: e.TDN_REFRESH_MS, link: e.NOVIDADES_LINK } : null,
   };
 }

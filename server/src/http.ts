@@ -8,6 +8,7 @@ import { registerCadastro } from './cadastro/routes.js';
 import { DELIVERY_IDS, DELIVERY_STATUSES, type DeliveryId, type DeliveryStatus } from './desempenho/coordStore.js';
 import type { CoordView, DesempenhoView, FechamentoPreview, SendResult, TeamView } from './desempenho/service.js';
 import { logger } from './logger.js';
+import type { NovidadesView } from './novidades/service.js';
 import type { Store } from './store.js';
 import type { ChatMessage } from './types.js';
 
@@ -38,6 +39,8 @@ export interface ServerDeps {
     sendFechamento?(email: string, versao: string): Promise<SendResult>;
     previewFechamento?(email: string): FechamentoPreview | Exclude<SendResult, 'ok' | 'previa_desatualizada'>;
   };
+  /** "Novidades TOTVS": TDN releases, for everyone logged in. */
+  novidades?: { view(): NovidadesView };
 }
 
 const SendBody = z.object({ versao: z.string().min(1).max(64) });
@@ -143,6 +146,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   }
 
+  const novidades = deps.novidades;
+  if (novidades) {
+    app.get('/api/novidades', { preHandler: app.requireSession }, async (_req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      return novidades.view();
+    });
+  }
+
   const messages = deps.messages;
   if (messages) {
     app.get<{ Params: { id: string } }>('/api/conversations/:id/messages', { preHandler: app.requireSession }, async (req, reply) => {
@@ -209,6 +220,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     app.get('/painel/coordenacao/', shell);
     app.get('/painel/cadastro', shell);
     app.get('/painel/cadastro/', shell);
+    app.get('/painel/novidades', shell);
+    app.get('/painel/novidades/', shell);
   }
 
   return app;

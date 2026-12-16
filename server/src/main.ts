@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 import { makeLoginRules } from './cadastro/login.js';
 import { logger } from './logger.js';
 import { buildServer } from './http.js';
-import { createSmtpMailer, createSmtpSender } from './mailer.js';
+import { createSmtpMailer, createSmtpNoticeSender, createSmtpSender } from './mailer.js';
 import { startScheduler } from './scheduler.js';
 import { createBomControleCollector } from './collectors/bomcontrole.js';
 import { EventLog } from './collectors/bomcontroleLog.js';
@@ -20,6 +20,9 @@ import { createWootdeskStats } from './desempenho/wootdeskStats.js';
 import { createThreeCxCollector } from './collectors/threecx.js';
 import { createWootdeskCollector } from './collectors/wootdesk.js';
 import { createMessagesFetcher } from './collectors/wootdeskMessages.js';
+import { createNovidadesService } from './novidades/service.js';
+import { NovidadesStore } from './novidades/store.js';
+import { createTdnClient } from './novidades/tdn.js';
 import { Store } from './store.js';
 import type { Collector } from './types.js';
 
@@ -75,6 +78,20 @@ const collectors: Collector<unknown>[] = [
   }),
 ];
 
+// "Novidades TOTVS": TDN releases of the Food PDV, e-mailed to everyone in the registry when new ones show up.
+const novidades = config.tdn
+  ? createNovidadesService({
+      client: createTdnClient(config.tdn.url),
+      store: new NovidadesStore(join(config.dataDir, 'novidades-totvs.json')),
+      anchorId: config.tdn.pageId,
+      recipients: () => loadMailboxes(mailboxesFile).map((m) => m.email),
+      send: createSmtpNoticeSender(config.smtp),
+      link: config.tdn.link,
+    })
+  : undefined;
+const novidadesTimer = novidades && config.tdn ? setInterval(() => void novidades.refresh(), config.tdn.refreshMs) : undefined;
+void novidades?.refresh();
+
 const scheduler = startScheduler(collectors, store, config.pollIntervalMs);
 void desempenho.refresh();
 const desempenhoTimer = setInterval(() => void desempenho.refresh(), config.desempenho.refreshMs);
@@ -95,11 +112,13 @@ const app = buildServer({
   isCoordinator: (email) => isCoordinator(loadMailboxes(mailboxesFile), email),
   isPartner: (email) => isPartner(loadMailboxes(mailboxesFile), email),
   desempenho,
+  ...(novidades ? { novidades } : {}),
 });
 
 const shutdown = async (): Promise<void> => {
   scheduler.stop();
   clearInterval(desempenhoTimer);
+  clearInterval(novidadesTimer);
   await boardFetcher?.close();
   await app.close();
   process.exit(0);

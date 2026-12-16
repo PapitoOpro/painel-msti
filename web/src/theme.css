@@ -503,3 +503,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Goals inside the side panel: label above its numbers (the panel is narrower than the page). */
 .overlay .perf__row { grid-template-columns: 1fr; gap: 6px; }
 .overlay .perf__lock { grid-column: 1; }
+
+/* ---------- Novidades TOTVS ---------- */
+.news__search { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
+.news__search:focus-within { border-color: var(--accent); }
+.news__search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
+.news__list { list-style: none; margin: 8px 0 0; padding: 0; }
+.news__item { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.news__item:last-child { border-bottom: 0; }
+.news__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.news__new { border-radius: 999px; padding: 1px 10px; background: rgba(194, 139, 255, 0.16); color: var(--accent); font-weight: 600; }
+.news__title { margin: 4px 0 0; font-size: 1.05rem; line-height: 1.3; }
+.news__title a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-decoration: none; }
+.news__title a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.news__title svg { flex: none; color: var(--muted); }
+.news__excerpt { margin: 6px 0 0; color: var(--muted); line-height: 1.5; max-width: 72ch; }
+.news__empty { margin: 16px 0 0; color: var(--muted); }

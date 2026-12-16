@@ -2,9 +2,10 @@ import nodemailer from 'nodemailer';
 import type { Mailer } from './auth.js';
 import type { Config } from './config.js';
 import type { FechamentoMessage } from './desempenho/service.js';
+import type { NoticeMessage } from './novidades/service.js';
 
 interface Transport {
-  sendMail(message: { from: string; to: string; cc?: string; replyTo?: string; subject: string; text: string; html?: string }): Promise<unknown>;
+  sendMail(message: { from: string; to: string; cc?: string; bcc?: string; replyTo?: string; subject: string; text: string; html?: string }): Promise<unknown>;
 }
 
 export function createMailer(from: string, transport: Transport): Mailer {
@@ -27,6 +28,13 @@ export function createSender(from: string, transport: Transport): (msg: Fechamen
   };
 }
 
+/** Notice to a list of people in blind copy (nobody sees the others' addresses); addressed to the sender itself. */
+export function createNoticeSender(from: string, transport: Transport): (msg: NoticeMessage) => Promise<void> {
+  return async ({ bcc, ...msg }) => {
+    await transport.sendMail({ from, to: from, bcc: bcc.join(', '), ...msg });
+  };
+}
+
 function smtpTransport(smtp: Config['smtp']): Transport {
   return nodemailer.createTransport({
     host: smtp.host,
@@ -42,4 +50,8 @@ export function createSmtpMailer(smtp: Config['smtp']): Mailer {
 
 export function createSmtpSender(smtp: Config['smtp']): (msg: FechamentoMessage) => Promise<void> {
   return createSender(smtp.from, smtpTransport(smtp));
+}
+
+export function createSmtpNoticeSender(smtp: Config['smtp']): (msg: NoticeMessage) => Promise<void> {
+  return createNoticeSender(smtp.from, smtpTransport(smtp));
 }
