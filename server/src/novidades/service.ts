@@ -1,5 +1,5 @@
 import { logger } from '../logger.js';
-import type { Novidade, NovidadesStore } from './store.js';
+import type { Found, Novidade, NovidadesStore } from './store.js';
 import type { TdnClient } from './tdn.js';
 
 export interface NovidadeView extends Novidade {
@@ -44,6 +44,7 @@ const EXPEDICAO = /^Expedi[çc][ãa]o\s+(\d{4})\s+Food\s+PDV\s*$/i;
 const NEW_DAYS = 7;
 const SHOWN = 100;
 const MAIL_ITEMS = 15;
+const MAIL_TOPICS = 10;
 export const TDN_DOWN = 'Não foi possível ler o TDN agora.';
 
 const yearOf = (title: string): number | null => {
@@ -71,22 +72,36 @@ export function noticeMessage(items: Novidade[], link: string): Omit<NoticeMessa
   const shown = items.slice(0, MAIL_ITEMS);
   const more = items.length - shown.length;
   const subject = items.length === 1 ? `Novidade TOTVS: ${items[0]!.title}` : `${items.length} novidades TOTVS no TDN`;
+  const topics = (i: Novidade) => ({ list: i.topics.slice(0, MAIL_TOPICS), more: Math.max(0, i.topics.length - MAIL_TOPICS) });
   const text = [
     'Novas publicações da TOTVS no TDN (Food PDV):',
     '',
-    ...shown.flatMap((i) => [`• ${i.title} (${day(i.when)}) — ${i.expedicao}`, ...(i.excerpt ? [`  ${i.excerpt}`] : []), `  ${i.url}`, '']),
+    ...shown.flatMap((i) => {
+      const t = topics(i);
+      return [
+        `• ${i.title} (${day(i.when)}) — ${i.expedicao}`,
+        `  ${i.url}`,
+        ...t.list.map((d) => `  - ${d.kind}: ${d.title}`),
+        ...(t.more > 0 ? [`  - e mais ${t.more}`] : []),
+        '',
+      ];
+    }),
     ...(more > 0 ? [`E mais ${more} no painel.`, ''] : []),
     `Todas as novidades: ${link}`,
   ].join('\n');
   const html = [
     '<p>Novas publicações da TOTVS no TDN (Food PDV):</p>',
     '<ul>',
-    ...shown.map(
-      (i) =>
+    ...shown.map((i) => {
+      const t = topics(i);
+      const dts = t.list.map((d) => `<li>${escapeHtml(d.kind)}: <a href="${escapeHtml(d.url)}">${escapeHtml(d.title)}</a></li>`);
+      if (t.more > 0) dts.push(`<li>e mais ${t.more}</li>`);
+      return (
         `<li style="margin-bottom:12px"><a href="${escapeHtml(i.url)}"><strong>${escapeHtml(i.title)}</strong></a> · ${day(i.when)} · ${escapeHtml(i.expedicao)}` +
-        (i.excerpt ? `<br><span style="color:#555">${escapeHtml(i.excerpt)}</span>` : '') +
-        '</li>',
-    ),
+        (dts.length ? `<ul style="color:#555">${dts.join('')}</ul>` : '') +
+        '</li>'
+      );
+    }),
     '</ul>',
     ...(more > 0 ? [`<p>E mais ${more} no painel.</p>`] : []),
     `<p><a href="${escapeHtml(link)}">Ver todas as novidades no painel</a></p>`,
@@ -100,23 +115,22 @@ export function createNovidadesService(deps: NovidadesDeps): NovidadesService {
   let error: string | null = null;
   let running: Promise<void> | null = null;
 
-  const read = async (): Promise<Novidade[]> => {
+  const read = async (): Promise<Found[]> => {
     const anchor = await deps.client.page(deps.anchorId);
     const parent = anchor.ancestors.at(-1);
     const pages = parent ? watchedPages(anchor, await deps.client.children(parent.id)) : [anchor];
-    const found: Novidade[] = [];
+    const found: Found[] = [];
     for (const p of pages) {
       for (const c of await deps.client.children(p.id)) {
-        found.push({ ...c, expedicao: p.title, excerpt: '', foundAt: now().toISOString() });
+        found.push({ ...c, expedicao: p.title, topics: null, foundAt: now().toISOString() });
       }
     }
-    // Only unseen releases cost a request each for their text.
+    // DTs keep being added to a release after it shows up: read again every time (a few requests per release).
     for (const f of found) {
-      if (deps.store.has(f.id)) continue;
       try {
-        f.excerpt = await deps.client.excerpt(f.id);
+        f.topics = await deps.client.topics(f.id);
       } catch (err) {
-        logger.warn({ page: f.id, error: err instanceof Error ? err.message : String(err) }, 'novidades: no excerpt');
+        logger.warn({ page: f.id, error: err instanceof Error ? err.message : String(err) }, 'novidades: DTs not read');
       }
     }
     return found;

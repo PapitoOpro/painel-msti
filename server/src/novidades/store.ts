@@ -2,6 +2,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { logger } from '../logger.js';
 
+const topicSchema = z.object({ kind: z.string(), title: z.string(), url: z.string() });
+
 const itemSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -9,7 +11,8 @@ const itemSchema = z.object({
   expedicao: z.string(),
   when: z.string(),
   url: z.string(),
-  excerpt: z.string(),
+  /** The release's DTs (new features and fixes); refreshed on every reading. */
+  topics: z.array(topicSchema).default([]),
   /** When the panel first saw it; null for what was already published when the panel started watching. */
   foundAt: z.string().nullable(),
 });
@@ -22,6 +25,8 @@ const stateSchema = z.object({
 });
 
 export type Novidade = z.infer<typeof itemSchema>;
+/** A release as read now; topics null when they could not be read (the stored ones stay). */
+export type Found = Omit<Novidade, 'topics'> & { topics: Novidade['topics'] | null };
 type State = z.infer<typeof stateSchema>;
 
 const MAX_ITEMS = 300;
@@ -56,16 +61,17 @@ export class NovidadesStore {
    * New releases go in; known ones only get their title and date refreshed. The first call only records what
    * exists (nothing pending); afterwards every new release waits for the e-mail.
    */
-  merge(found: Novidade[]): void {
+  merge(found: Found[]): void {
     const byId = new Map(this.state.items.map((i) => [i.id, i]));
     const pending = new Set(this.state.pending);
     for (const f of found) {
       const known = byId.get(f.id);
       if (known) {
-        byId.set(f.id, { ...known, title: f.title, when: f.when, expedicao: f.expedicao });
+        byId.set(f.id, { ...known, title: f.title, when: f.when, expedicao: f.expedicao, topics: f.topics ?? known.topics });
         continue;
       }
-      byId.set(f.id, this.state.seeded ? f : { ...f, foundAt: null });
+      const item = { ...f, topics: f.topics ?? [] };
+      byId.set(f.id, this.state.seeded ? item : { ...item, foundAt: null });
       if (this.state.seeded) pending.add(f.id);
     }
     const items = [...byId.values()].sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, MAX_ITEMS);

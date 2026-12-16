@@ -7,23 +7,19 @@ import { buildServer } from '../src/http.js';
 import { createNoticeSender } from '../src/mailer.js';
 import { createNovidadesService, noticeMessage, TDN_DOWN, watchedPages, type NoticeMessage } from '../src/novidades/service.js';
 import { NovidadesStore, type Novidade } from '../src/novidades/store.js';
-import { createTdnClient, plainText, type TdnClient, type TdnPage } from '../src/novidades/tdn.js';
+import { createTdnClient, sectionKind, topicTitle, type TdnClient, type TdnPage } from '../src/novidades/tdn.js';
 import { Store } from '../src/store.js';
 
 const file = (): string => join(mkdtempSync(join(tmpdir(), 'novidades-')), 'novidades-totvs.json');
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const page = (id: string, title: string, when = '2026-02-11T15:09:00.683-03:00') => ({ id, type: 'page', title, version: { when } });
 
-describe('plainText', () => {
-  it('drops_markup_and_decodes_entities', () => {
-    expect(plainText('<p>Corre&ccedil;&atilde;o &amp; <b>melhoria</b>&nbsp;no&#32;PDV</p><style>x{}</style>')).toBe('Corre&ccedil;&atilde;o & melhoria no PDV');
-    expect(plainText('<p>Corre&#231;&#xe3;o</p>')).toBe('Correção');
-  });
-
-  it('cuts_long_text_at_a_word', () => {
-    const out = plainText(`<p>${'palavra '.repeat(80)}</p>`, 50);
-    expect(out.length).toBeLessThanOrEqual(51);
-    expect(out.endsWith('palavra…')).toBe(true);
+describe('DT names', () => {
+  it('section_kind_and_topic_title_drop_the_noise', () => {
+    expect(sectionKind('Inovação PDV 4.2612.0003')).toBe('Inovação');
+    expect(sectionKind('Manutenção PDV 4.2612.0003')).toBe('Manutenção');
+    expect(sectionKind('Outros')).toBe('Outros');
+    expect(topicTitle('DT PDV - Inclusão do Motor Food')).toBe('PDV - Inclusão do Motor Food');
   });
 });
 
@@ -52,14 +48,23 @@ describe('createTdnClient', () => {
     await expect(createTdnClient('https://tdn.totvs.com', (async () => json({ nada: 1 })) as typeof fetch).page('1')).rejects.toThrow('unexpected');
   });
 
-  it('page_brings_the_ancestors_and_excerpt_the_plain_text', async () => {
-    const fetchFn = (async (url: string) =>
-      url.includes('body.view')
-        ? json({ id: '9', title: 'R', body: { view: { value: '<h2>Novidades</h2><p>Nova tela</p>' } } })
-        : json({ id: '1040997774', title: 'Expedição 2026 Food PDV', ancestors: [{ id: 1, title: 'TDN' }, { id: '77', title: 'Food PDV' }] })) as typeof fetch;
+  it('page_brings_the_ancestors_and_topics_the_dts_under_each_section', async () => {
+    const kids: Record<string, unknown[]> = {
+      '500': [page('501', 'Inovação PDV 4.2612.0003'), page('502', 'Manutenção PDV 4.2612.0003')],
+      '501': [page('11', 'DT PDV - Inclusão do Motor Food'), page('12', 'DT Comanda - Recebimento parcial')],
+      '502': [],
+    };
+    const fetchFn = (async (url: string) => {
+      const m = /content\/(\d+)\/child\/page/.exec(url);
+      if (m) return json({ results: kids[m[1]!] ?? [], size: (kids[m[1]!] ?? []).length });
+      return json({ id: '1040997774', title: 'Expedição 2026 Food PDV', ancestors: [{ id: 1, title: 'TDN' }, { id: '77', title: 'Food PDV' }] });
+    }) as typeof fetch;
     const c = createTdnClient('https://tdn.totvs.com', fetchFn);
     expect((await c.page('1040997774')).ancestors).toEqual([{ id: '1', title: 'TDN' }, { id: '77', title: 'Food PDV' }]);
-    expect(await c.excerpt('9')).toBe('Novidades Nova tela');
+    expect(await c.topics('500')).toEqual([
+      { kind: 'Inovação', title: 'PDV - Inclusão do Motor Food', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=11' },
+      { kind: 'Inovação', title: 'Comanda - Recebimento parcial', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=12' },
+    ]);
   });
 });
 
@@ -78,10 +83,10 @@ describe('watchedPages', () => {
 });
 
 /** A fake TDN: the anchor 'A' (2026) under the parent 'P'; children per page id are editable by each test. */
-function fakeTdn(children: Record<string, TdnPage[]>, opts: { down?: boolean } = {}): TdnClient & { excerpts: string[] } {
-  const excerpts: string[] = [];
+function fakeTdn(children: Record<string, TdnPage[]>, opts: { down?: boolean; topicsDown?: boolean } = {}): TdnClient & { topicsRead: string[] } {
+  const topicsRead: string[] = [];
   return {
-    excerpts,
+    topicsRead,
     async page(id) {
       if (opts.down) throw new Error('tdn: http 403');
       return { id, title: 'Expedição 2026 Food PDV', ancestors: [{ id: 'R', title: 'Raiz' }, { id: 'P', title: 'Food PDV' }] };
@@ -89,15 +94,16 @@ function fakeTdn(children: Record<string, TdnPage[]>, opts: { down?: boolean } =
     async children(id) {
       return children[id] ?? [];
     },
-    async excerpt(id) {
-      excerpts.push(id);
-      return `Resumo de ${id}`;
+    async topics(id) {
+      if (opts.topicsDown) throw new Error('tdn: http 500');
+      topicsRead.push(id);
+      return [{ kind: 'Inovação', title: `DT de ${id}`, url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${id}0` }];
     },
   };
 }
 const rel = (id: string, when: string): TdnPage => ({ id, title: `Release ${id}`, when, url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${id}` });
 
-function setup(children: Record<string, TdnPage[]>, opts: { down?: boolean; failSend?: boolean; recipients?: string[] } = {}) {
+function setup(children: Record<string, TdnPage[]>, opts: { down?: boolean; topicsDown?: boolean; failSend?: boolean; recipients?: string[] } = {}) {
   const sent: NoticeMessage[] = [];
   const store = new NovidadesStore(file());
   let now = new Date('2026-12-16T12:00:00Z');
@@ -134,9 +140,9 @@ describe('novidades service', () => {
     const v = t.svc.view();
     expect(v.error).toBeNull();
     expect(v.updatedAt).toBe('2026-12-16T12:00:00.000Z');
-    expect(v.items.map((i) => [i.id, i.nova, i.expedicao, i.excerpt])).toEqual([
-      ['2', false, 'Expedição 2026 Food PDV', 'Resumo de 2'],
-      ['1', false, 'Expedição 2026 Food PDV', 'Resumo de 1'],
+    expect(v.items.map((i) => [i.id, i.nova, i.expedicao, i.topics.map((t) => t.title)])).toEqual([
+      ['2', false, 'Expedição 2026 Food PDV', ['DT de 2']],
+      ['1', false, 'Expedição 2026 Food PDV', ['DT de 1']],
     ]);
   });
 
@@ -144,10 +150,9 @@ describe('novidades service', () => {
     const t = setup(tree());
     await t.svc.refresh();
     t.children.B = [rel('3', '2027-01-10T12:00:00Z')];
-    t.tdn.excerpts.length = 0;
     await t.svc.refresh();
-    expect(t.tdn.excerpts).toEqual(['3']);
     expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]!.text).toContain('Inovação: DT de 3');
     expect(t.sent[0]!.bcc).toEqual(['victor@mstiautomacao.com.br', 'ana@mstiautomacao.com.br']);
     expect(t.sent[0]!.subject).toBe('Novidade TOTVS: Release 3');
     expect(t.sent[0]!.text).toContain('Expedição 2027 Food PDV');
@@ -186,6 +191,15 @@ describe('novidades service', () => {
     expect(never.svc.view()).toEqual({ updatedAt: null, error: TDN_DOWN, items: [] });
   });
 
+  it('dts_that_cannot_be_read_keep_the_ones_already_stored', async () => {
+    const t = setup(tree());
+    await t.svc.refresh();
+    t.opts.topicsDown = true;
+    await t.svc.refresh();
+    expect(t.svc.view().items.map((i) => i.topics.length)).toEqual([1, 1]);
+    expect(t.svc.view().error).toBeNull();
+  });
+
   it('concurrent_refreshes_share_one_reading', async () => {
     const t = setup(tree());
     await t.svc.refresh();
@@ -219,21 +233,32 @@ describe('noticeMessage', () => {
     expedicao: 'Expedição 2026 Food PDV',
     when: '2026-02-11T18:09:00Z',
     url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${id}`,
-    excerpt: '',
+    topics: [],
     foundAt: null,
     ...over,
   });
+  const dt = (n: number) => ({ kind: 'Inovação', title: `DT ${n} & cia`, url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${n}` });
 
   it('escapes_html_and_lists_at_most_15', () => {
-    const items = [item('1', { title: '<script>x</script>', excerpt: 'a & b' }), ...Array.from({ length: 16 }, (_, i) => item(String(i + 2)))];
+    const items = [item('1', { title: '<script>x</script>', topics: [dt(1)] }), ...Array.from({ length: 16 }, (_, i) => item(String(i + 2)))];
     const m = noticeMessage(items, 'https://tecnico.mstiautomacao.com.br/painel/novidades');
     expect(m.subject).toBe('17 novidades TOTVS no TDN');
     expect(m.html).not.toContain('<script>');
     expect(m.html).toContain('&lt;script&gt;');
-    expect(m.html).toContain('a &amp; b');
+    expect(m.html).toContain('DT 1 &amp; cia');
+    expect(m.text).toContain('  - Inovação: DT 1 & cia');
     expect(m.html).toContain('E mais 2 no painel.');
     expect(m.text).toContain('11/02/2026');
   });
+});
+
+it('noticeMessage_lists_at_most_10_dts_per_release', () => {
+  const r = { id: '1', title: 'R', expedicao: 'E', when: '2026-02-11T18:09:00Z', url: 'u', foundAt: null };
+  const topics = Array.from({ length: 13 }, (_, n) => ({ kind: 'Inovação', title: `T${n}`, url: `v${n}` }));
+  const m = noticeMessage([{ ...r, topics }], 'https://x.test/');
+  expect(m.text).toContain('  - e mais 3');
+  expect(m.html).toContain('<li>e mais 3</li>');
+  expect(m.text).not.toContain('T10');
 });
 
 describe('createNoticeSender', () => {

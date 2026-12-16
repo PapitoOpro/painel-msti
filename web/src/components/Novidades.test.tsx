@@ -9,7 +9,7 @@ const item = (id: string, over: Partial<Novidade> = {}): Novidade => ({
   expedicao: 'Expedição 2026 Food PDV',
   when: '2026-02-11T18:09:00Z',
   url: `https://tdn.totvs.com/pages/viewpage.action?pageId=${id}`,
-  excerpt: '',
+  topics: [],
   foundAt: null,
   nova: false,
   ...over,
@@ -17,7 +17,7 @@ const item = (id: string, over: Partial<Novidade> = {}): Novidade => ({
 const view: NovidadesView = {
   updatedAt: '2026-12-16T13:05:00Z',
   error: null,
-  items: [item('02', { nova: true, excerpt: 'Nova emissão de NFC-e em contingência' }), item('01', { excerpt: 'Correção na impressão da comanda' })],
+  items: [item('02', { nova: true, topics: [{ kind: 'Inovação', title: 'PDV - Nova emissão de NFC-e em contingência', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=21' }] }), item('01', { topics: [{ kind: 'Manutenção', title: 'Comanda - Correção na impressão', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=11' }] }), item('03')],
 };
 
 describe('Novidades', () => {
@@ -43,6 +43,9 @@ describe('Novidades', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(screen.getAllByText('nova')).toHaveLength(1);
+    const dt = screen.getByRole('link', { name: 'PDV - Nova emissão de NFC-e em contingência' });
+    expect(dt.getAttribute('href')).toBe('https://tdn.totvs.com/pages/viewpage.action?pageId=21');
+    expect(screen.getByText('Os documentos desta versão ainda não foram publicados no TDN.')).toBeTruthy();
     expect(screen.getByText('TDN lido em 16/12, 10:05')).toBeTruthy();
   });
 
@@ -51,7 +54,7 @@ describe('Novidades', () => {
     render(<Novidades navigate={go} />);
     const box = await screen.findByRole('searchbox', { name: 'Buscar nas novidades' });
     fireEvent.change(box, { target: { value: 'impressao' } });
-    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('a')!.textContent)).toEqual(['Release PDV 4.2601']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Release PDV 4.2601']);
     fireEvent.change(box, { target: { value: 'xyz' } });
     expect(screen.getByText('Nada encontrado para “xyz”.')).toBeTruthy();
   });
@@ -60,7 +63,7 @@ describe('Novidades', () => {
     reply(() => Response.json({ ...view, error: 'Não foi possível ler o TDN agora.' }));
     render(<Novidades navigate={go} />);
     expect(await screen.findByText(/Não foi possível ler o TDN agora\./)).toBeTruthy();
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3);
   });
 
   it('without_session_goes_to_login_and_back', async () => {
@@ -70,7 +73,7 @@ describe('Novidades', () => {
   });
 
   it('matches_is_case_and_accent_insensitive', () => {
-    expect(matches(item('1', { excerpt: 'Emissão' }), 'EMISSAO')).toBe(true);
+    expect(matches(item('1', { topics: [{ kind: 'Inovação', title: 'Emissão', url: 'u' }] }), 'EMISSAO')).toBe(true);
     expect(matches(item('1'), '  ')).toBe(true);
     expect(matches(item('1'), 'balança')).toBe(false);
   });

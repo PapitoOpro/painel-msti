@@ -283,7 +283,8 @@ export interface Novidade {
   expedicao: string;
   when: string;
   url: string;
-  excerpt: string;
+  /** The release's DTs (new features and fixes), each with its TDN page. */
+  topics: { kind: string; title: string; url: string }[];
   foundAt: string | null;
   /** Found by the panel in the last 7 days. */
   nova: boolean;

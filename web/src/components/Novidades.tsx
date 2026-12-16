@@ -15,7 +15,7 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').to
 
 export function matches(item: Novidade, query: string): boolean {
   const q = fold(query.trim());
-  return !q || fold(`${item.title} ${item.excerpt} ${item.expedicao}`).includes(q);
+  return !q || fold([item.title, item.expedicao, ...item.topics.map((t) => t.title)].join(' ')).includes(q);
 }
 
 function Item({ item }: { item: Novidade }) {
@@ -32,7 +32,20 @@ function Item({ item }: { item: Novidade }) {
           <ExternalLink size={14} aria-hidden="true" />
         </a>
       </h2>
-      {item.excerpt && <p className="news__excerpt">{item.excerpt}</p>}
+      {item.topics.length > 0 ? (
+        <ul className="news__topics">
+          {item.topics.map((t) => (
+            <li key={t.url}>
+              <span className="news__kind">{t.kind}</span>
+              <a href={t.url} target="_blank" rel="noopener noreferrer">
+                {t.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="news__none">Os documentos desta versão ainda não foram publicados no TDN.</p>
+      )}
     </li>
   );
 }
