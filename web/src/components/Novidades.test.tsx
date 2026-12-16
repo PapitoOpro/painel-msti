@@ -64,6 +64,29 @@ describe('Novidades', () => {
     expect(screen.getByText('Nada encontrado para “xyz”.')).toBeTruthy();
   });
 
+  it('only_the_newest_releases_start_open_and_the_rest_show_counts', async () => {
+    const many: NovidadesView = {
+      ...view,
+      items: ['05', '04', '03', '02'].map((id) =>
+        item(id, { topics: [{ kind: 'Inovação', title: `DT PDV - Tela ${id}`, url: `u${id}` }, { kind: 'Manutenção', title: `Erro ${id}`, url: `v${id}` }] }),
+      ),
+    };
+    reply(() => Response.json(many));
+    render(<Novidades navigate={go} />);
+    await screen.findByRole('link', { name: 'Release PDV 4.2605' });
+    expect(screen.getByRole('link', { name: 'Tela 05' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tela 04' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Tela 03' })).toBeNull();
+    const toggle = screen.getByRole('button', { name: /Ver documentos de Release PDV 4.2603/ });
+    expect(toggle.textContent).toContain('1 inovação · 1 correção');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('link', { name: 'Tela 03' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Recolher Release PDV 4.2603/ }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'tela 02' } });
+    expect(await screen.findByRole('link', { name: 'Tela 02' })).toBeTruthy();
+  });
+
   it('warns_when_tdn_could_not_be_read', async () => {
     reply(() => Response.json({ ...view, error: 'Não foi possível ler o TDN agora.' }));
     render(<Novidades navigate={go} />);

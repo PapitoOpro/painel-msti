@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupName, groupOrder, parseDt } from './dt';
+import { countLabel, groupName, groupOrder, parseDt } from './dt';
 
 describe('parseDt', () => {
   it('splits_ticket_issue_area_and_text', () => {
@@ -47,6 +47,7 @@ describe('groups', () => {
     expect(groupName('Inovação')).toBe('Inovações');
     expect(groupName('Manutenção')).toBe('Correções');
     expect(groupName('Outros')).toBe('Outros');
+    expect([countLabel('Inovação', 6), countLabel('Manutenção', 1), countLabel('Manutenção', 3)]).toEqual(['6 inovações', '1 correção', '3 correções']);
     expect(['Outros', 'Manutenção', 'Inovação'].sort((a, b) => groupOrder(a) - groupOrder(b))).toEqual(['Inovação', 'Manutenção', 'Outros']);
   });
 });

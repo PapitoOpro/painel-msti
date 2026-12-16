@@ -1,9 +1,10 @@
-import { ExternalLink, Search } from 'lucide-react';
+import { ChevronDown, ExternalLink, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { groupName, groupOrder, parseDt } from '../lib/dt';
+import { countLabel, groupName, groupOrder, parseDt } from '../lib/dt';
 import type { Novidade, NovidadesView } from '../types';
 import { LOAD_FAILED, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
+import { Collapse } from './ui/Collapse';
 import { Reveal } from './ui/Reveal';
 import { PageSkeleton } from './ui/Skeleton';
 
@@ -28,7 +29,14 @@ function groups(topics: Topic[]): [string, Topic[]][] {
   return [...by.entries()].sort(([a], [b]) => groupOrder(a) - groupOrder(b));
 }
 
-function Item({ item }: { item: Novidade }) {
+/** Releases open on arrival: the newest ones and any found in the last days; the rest show only title and counts. */
+const OPEN_FIRST = 2;
+export const openByDefault = (item: Novidade, index: number): boolean => index < OPEN_FIRST || item.nova;
+
+function Item({ item, open, onToggle }: { item: Novidade; open: boolean; onToggle: () => void }) {
+  const byKind = groups(item.topics);
+  const summary = byKind.map(([kind, list]) => countLabel(kind, list.length)).join(' · ');
+  const panel = `news-${item.id}`;
   return (
     <li className="news__item">
       <div className="news__meta">
@@ -36,34 +44,47 @@ function Item({ item }: { item: Novidade }) {
         <span>{item.expedicao}</span>
         {item.nova && <span className="news__new">nova</span>}
       </div>
-      <h2 className="news__title">
-        <a href={item.url} target="_blank" rel="noopener noreferrer">
-          {item.title}
-          <ExternalLink size={14} aria-hidden="true" />
-        </a>
-      </h2>
+      <div className="news__head">
+        <h2 className="news__title">
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            {item.title}
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </h2>
+        {byKind.length > 0 && (
+          <button type="button" className="news__toggle" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
+            {!open && <span>{summary}</span>}
+            <span className="sr-only">{open ? `Recolher ${item.title}` : `Ver documentos de ${item.title}`}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       {item.topics.length > 0 ? (
-        groups(item.topics).map(([kind, list]) => (
-          <section key={kind} className="news__group">
-            <h3>
-              {groupName(kind)} <span>{list.length}</span>
-            </h3>
-            <ul className="news__topics">
-              {list.map((t) => {
-                const dt = parseDt(t.title);
-                return (
-                  <li key={t.url} className="news__dt">
-                    <span className="news__area">{dt.area ?? ''}</span>
-                    <a href={t.url} target="_blank" rel="noopener noreferrer" title={t.title}>
-                      {dt.text}
-                    </a>
-                    {dt.codes.length > 0 && <span className="news__codes">{dt.codes.join(' · ')}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
+        <Collapse open={open}>
+          <div id={panel}>
+            {byKind.map(([kind, list]) => (
+              <section key={kind} className="news__group">
+                <h3>
+                  {groupName(kind)} <span>{list.length}</span>
+                </h3>
+                <ul className="news__topics">
+                  {list.map((t) => {
+                    const dt = parseDt(t.title);
+                    return (
+                      <li key={t.url} className="news__dt">
+                        <span className="news__area">{dt.area ?? ''}</span>
+                        <a href={t.url} target="_blank" rel="noopener noreferrer" title={t.title}>
+                          {dt.text}
+                        </a>
+                        {dt.codes.length > 0 && <span className="news__codes">{dt.codes.join(' · ')}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </Collapse>
       ) : (
         <p className="news__none">Os documentos desta versão ainda não foram publicados no TDN.</p>
       )}
@@ -75,6 +96,9 @@ function Item({ item }: { item: Novidade }) {
 export function Novidades({ navigate = (url) => location.assign(url) }: Props) {
   const { data, failed } = useDesempenhoApi<NovidadesView>('/api/novidades', '/painel/novidades', navigate);
   const [query, setQuery] = useState('');
+  // What the person opened or closed; the rest follows openByDefault (and a search opens every match).
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const searching = query.trim() !== '';
   const shown = useMemo(() => data?.items.filter((i) => matches(i, query)) ?? [], [data, query]);
 
   return (
@@ -105,9 +129,10 @@ export function Novidades({ navigate = (url) => location.assign(url) }: Props) {
                 <p className="news__empty">Nada encontrado para “{query.trim()}”.</p>
               ) : (
                 <ul className="news__list">
-                  {shown.map((i) => (
-                    <Item key={i.id} item={i} />
-                  ))}
+                  {shown.map((i) => {
+                    const open = toggled[i.id] ?? (searching || openByDefault(i, data.items.indexOf(i)));
+                    return <Item key={i.id} item={i} open={open} onToggle={() => setToggled({ ...toggled, [i.id]: !open })} />;
+                  })}
                 </ul>
               )}
               <small className="perf__foot">Food PDV, lido do TDN da TOTVS algumas vezes por dia. Quando sai uma publicação nova, todos do cadastro recebem um e-mail.</small>

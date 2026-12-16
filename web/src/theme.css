@@ -505,6 +505,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .overlay .perf__lock { grid-column: 1; }
 
 /* ---------- Novidades TOTVS ---------- */
+.perf.news { max-width: 1320px; }
+.news__head { display: flex; align-items: center; gap: 12px; }
+.news__head .news__title { margin-right: auto; }
+.news__toggle { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; transition: color 0.2s, border-color 0.2s; }
+.news__toggle:hover { color: var(--text); border-color: var(--line); }
+.news__toggle svg { transition: transform 0.2s; }
+.news__toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .news__toggle svg { transition: none; } }
 .news__search { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--muted); }
 .news__search:focus-within { border-color: var(--accent); }
 .news__search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }

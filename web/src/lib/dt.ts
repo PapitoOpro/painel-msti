@@ -55,3 +55,11 @@ export function groupOrder(kind: string): number {
   const k = fold(kind);
   return k === 'inovacao' ? 0 : k === 'manutencao' ? 1 : 2;
 }
+
+const SINGULAR: Record<string, string> = { inovacao: 'inovação', manutencao: 'correção' };
+
+/** "6 inovações", "1 correção". */
+export function countLabel(kind: string, n: number): string {
+  const k = fold(kind);
+  return `${n} ${n === 1 ? (SINGULAR[k] ?? kind.toLowerCase()) : groupName(kind).toLowerCase()}`;
+}
