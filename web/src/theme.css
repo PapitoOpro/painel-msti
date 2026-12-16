@@ -517,10 +517,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .news__title a { display: inline-flex; align-items: center; gap: 6px; color: var(--text); text-decoration: none; }
 .news__title a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .news__title svg { flex: none; color: var(--muted); }
-.news__topics { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.news__topics li { display: flex; align-items: baseline; gap: 10px; line-height: 1.45; }
-.news__topics a { color: var(--text); text-decoration: none; }
-.news__topics a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.news__kind { flex: none; min-width: 6.5em; color: var(--muted); font-size: 0.85rem; }
+.news__group { margin-top: 14px; }
+.news__group h3 { margin: 0 0 6px; color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; }
+.news__group h3 span { margin-left: 4px; padding: 0 7px; border-radius: 999px; background: var(--line); font-variant-numeric: tabular-nums; }
+.news__topics { list-style: none; margin: 0; padding: 0; }
+.news__dt { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 4px 14px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.news__dt:first-child { border-top: 0; }
+.news__area { justify-self: start; padding: 1px 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.news__area:empty { visibility: hidden; }
+.news__dt a { color: var(--text); text-decoration: none; line-height: 1.45; }
+.news__dt a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.news__codes { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.75; }
+@media (max-width: 640px) {
+  .news__dt { grid-template-columns: auto minmax(0, 1fr); }
+  .news__codes { grid-column: 2; }
+}
 .news__none { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
 .news__empty { margin: 16px 0 0; color: var(--muted); }

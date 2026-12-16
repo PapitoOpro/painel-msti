@@ -17,7 +17,7 @@ const item = (id: string, over: Partial<Novidade> = {}): Novidade => ({
 const view: NovidadesView = {
   updatedAt: '2026-12-16T13:05:00Z',
   error: null,
-  items: [item('02', { nova: true, topics: [{ kind: 'Inovação', title: 'PDV - Nova emissão de NFC-e em contingência', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=21' }] }), item('01', { topics: [{ kind: 'Manutenção', title: 'Comanda - Correção na impressão', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=11' }] }), item('03')],
+  items: [item('02', { nova: true, topics: [{ kind: 'Inovação', title: '30442000 DFOODCHEF-7017 DT PDV - Nova emissão de NFC-e em contingência.', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=21' }] }), item('01', { topics: [{ kind: 'Manutenção', title: 'Comanda - Correção na impressão', url: 'https://tdn.totvs.com/pages/viewpage.action?pageId=11' }] }), item('03')],
 };
 
 describe('Novidades', () => {
@@ -43,8 +43,13 @@ describe('Novidades', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(screen.getAllByText('nova')).toHaveLength(1);
-    const dt = screen.getByRole('link', { name: 'PDV - Nova emissão de NFC-e em contingência' });
+    const dt = screen.getByRole('link', { name: 'Nova emissão de NFC-e em contingência' });
     expect(dt.getAttribute('href')).toBe('https://tdn.totvs.com/pages/viewpage.action?pageId=21');
+    const row = dt.closest('li')!;
+    expect(row.querySelector('.news__area')!.textContent).toBe('PDV');
+    expect(row.querySelector('.news__codes')!.textContent).toBe('30442000 · DFOODCHEF-7017');
+    expect(screen.getByRole('heading', { name: 'Inovações 1' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Correções 1' })).toBeTruthy();
     expect(screen.getByText('Os documentos desta versão ainda não foram publicados no TDN.')).toBeTruthy();
     expect(screen.getByText('TDN lido em 16/12, 10:05')).toBeTruthy();
   });

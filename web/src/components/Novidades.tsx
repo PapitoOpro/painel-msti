@@ -1,5 +1,6 @@
 import { ExternalLink, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { groupName, groupOrder, parseDt } from '../lib/dt';
 import type { Novidade, NovidadesView } from '../types';
 import { LOAD_FAILED, useDesempenhoApi, type Props } from './Desempenho';
 import { TechBar } from './TechBar';
@@ -18,6 +19,15 @@ export function matches(item: Novidade, query: string): boolean {
   return !q || fold([item.title, item.expedicao, ...item.topics.map((t) => t.title)].join(' ')).includes(q);
 }
 
+type Topic = Novidade['topics'][number];
+
+/** DTs by kind, innovations first. */
+function groups(topics: Topic[]): [string, Topic[]][] {
+  const by = new Map<string, Topic[]>();
+  for (const t of topics) by.set(t.kind, [...(by.get(t.kind) ?? []), t]);
+  return [...by.entries()].sort(([a], [b]) => groupOrder(a) - groupOrder(b));
+}
+
 function Item({ item }: { item: Novidade }) {
   return (
     <li className="news__item">
@@ -33,16 +43,27 @@ function Item({ item }: { item: Novidade }) {
         </a>
       </h2>
       {item.topics.length > 0 ? (
-        <ul className="news__topics">
-          {item.topics.map((t) => (
-            <li key={t.url}>
-              <span className="news__kind">{t.kind}</span>
-              <a href={t.url} target="_blank" rel="noopener noreferrer">
-                {t.title}
-              </a>
-            </li>
-          ))}
-        </ul>
+        groups(item.topics).map(([kind, list]) => (
+          <section key={kind} className="news__group">
+            <h3>
+              {groupName(kind)} <span>{list.length}</span>
+            </h3>
+            <ul className="news__topics">
+              {list.map((t) => {
+                const dt = parseDt(t.title);
+                return (
+                  <li key={t.url} className="news__dt">
+                    <span className="news__area">{dt.area ?? ''}</span>
+                    <a href={t.url} target="_blank" rel="noopener noreferrer" title={t.title}>
+                      {dt.text}
+                    </a>
+                    {dt.codes.length > 0 && <span className="news__codes">{dt.codes.join(' · ')}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
       ) : (
         <p className="news__none">Os documentos desta versão ainda não foram publicados no TDN.</p>
       )}
